@@ -7,6 +7,15 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 v0.x is a pre-stable line: minor bumps may break things; patch bumps are
 bug fixes only.
 
+## [Unreleased]
+
+### Internal
+
+- Restore system-test cleanup on Chrome 158 by replacing Capybara 3.40.0's
+  rejected wildcard-origin CDP call with browser-wide cookie cleanup and
+  origin-specific local-storage cleanup. Apply the workaround only to Capybara
+  3.40.0 and earlier; remove it when Capybara ships a fix.
+
 ## [0.4.2] — 2026-10-26
 
 ### Security

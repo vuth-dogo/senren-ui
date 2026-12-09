@@ -6,6 +6,7 @@ require_relative 'dummy/config/environment'
 require 'rails/test_help'
 require 'capybara/rails'
 require 'selenium/webdriver'
+require_relative 'support/capybara_chrome_storage_reset'
 require_relative 'support/browser_performance_assertions'
 
 SENREN_CHROME_CANDIDATES = [
