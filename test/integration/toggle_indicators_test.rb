@@ -74,10 +74,22 @@ class ToggleIndicatorsRenderingTest < ViewComponent::TestCase
     end
   end
 
-  def test_sidebar_icon_button_keeps_its_server_rendered_expansion_state
+  def test_sidebar_icon_button_swaps_distinct_glyphs_in_both_server_rendered_states
     { compact: false, default: true }.each do |variant, expanded|
       render_inline(Senren::SidebarComponent.new(variant: variant))
-      assert_equal expanded.to_s, markup.at_css('button')['aria-expanded']
+      trigger = markup.at_css('button')
+      assert_equal expanded.to_s, trigger['aria-expanded']
+      assert_includes trigger['class'].split, 'group', 'Sidebar toggle needs an ARIA state group (R-B2)'
+      icons = trigger.css('svg[aria-hidden="true"]')
+      assert_equal 2, icons.size, 'Sidebar needs distinct collapsed/expanded glyphs (R-B2)'
+      collapsed, opened = icons
+      assert_includes collapsed['class'].split, 'group-aria-expanded:hidden'
+      assert_includes opened['class'].split, 'hidden'
+      assert_includes opened['class'].split, 'group-aria-expanded:block'
+      refute_equal(
+        collapsed.css('path').map { |path| path['d'] },
+        opened.css('path').map { |path| path['d'] }
+      )
     end
   end
 

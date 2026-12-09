@@ -2,10 +2,17 @@
     Hand-writing these attributes dropped both -- which is why a Stimulus
     value could not be set from the server. %>
 <%= tag.div(**wrapper_attrs("relative inline-block", data: { controller: "senren--popover" })) do %>
-  <div data-senren--popover-target="trigger" data-action="click->senren--popover#toggle">
+  <%# Slots are opaque HTML. The controller moves this SVG and ARIA onto a
+      nested caller button; plain-text slots use this wrapper as the control. %>
+  <div class="group inline-flex cursor-pointer items-center" aria-haspopup="dialog" aria-expanded="false" aria-controls="<%= panel_id %>" data-senren--popover-target="trigger" data-action="click->senren--popover#toggle keydown->senren--popover#onTriggerKey">
     <%= trigger %>
+    <% if indicator? %>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="ms-2 inline-block h-4 w-4 shrink-0 align-middle transition-transform group-aria-expanded:rotate-180" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-senren-chevron data-senren--popover-target="indicator">
+        <path d="m6 9 6 6 6-6" />
+      </svg>
+    <% end %>
   </div>
-  <div data-senren--popover-target="panel" hidden role="dialog"
+  <div id="<%= panel_id %>" data-senren--popover-target="panel" hidden role="dialog"
        class="<%= panel_class("absolute z-40 mt-2 min-w-[12rem] rounded-(--senren-radius) border border-[hsl(var(--senren-border))] bg-[hsl(var(--senren-popover))] text-[hsl(var(--senren-popover-foreground))] p-4 shadow-md") %>">
     <%= content_panel || content %>
   </div>

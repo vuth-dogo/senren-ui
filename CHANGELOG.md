@@ -18,6 +18,15 @@ bug fixes only.
 
 ### Fixed
 
+- DropdownMenu and Popover now include a chevron that follows the trigger's
+  open/closed state by default. Pass `indicator: false` for icon-only triggers.
+  Existing `with_trigger` content remains supported: Stimulus moves the chevron
+  into a caller-provided button and binds it to that button's `aria-expanded`.
+- Sidebar's collapse button now swaps between a hamburger when collapsed and
+  an X when expanded, using its existing accessible expansion state.
+- Popover now keeps `aria-expanded` and `aria-controls` on the actual interactive
+  trigger, including nested caller buttons, through open, close, Escape, and
+  outside click. Text-only popup triggers support keyboard activation.
 - Collapsible now shows a chevron that changes with its open/closed state,
   including when initially open. Combobox's chevron follows the trigger's
   accessible expansion state. NativeSelect and Select rotate their custom
@@ -30,7 +39,7 @@ Updating the gem alone does not update copies in your application. After
 updating to a version containing this fix, run this from the host Rails app:
 
 ```bash
-bin/rails senren:add collapsible combobox native_select select --force
+bin/rails senren:add collapsible combobox native_select select dropdown_menu popover sidebar --force
 ```
 
 This re-copies the Ruby and ERB component files (including **both**

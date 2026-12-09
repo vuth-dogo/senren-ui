@@ -15,9 +15,16 @@ module Senren
     VARIANTS = { default: '' }.freeze
     SIZES    = { md: '' }.freeze
 
-    def initialize(class_name: nil, **html)
+    # Set indicator: false for icon-only triggers. Caller trigger HTML stays
+    # opaque; Stimulus moves the chevron inside its actual interactive control.
+    def initialize(indicator: true, class_name: nil, **html)
       super(variant: :default, size: :md, class_name: class_name, **html)
+      @indicator = indicator
     end
+
+    def indicator? = @indicator
+
+    def panel_id = senren_dom_id(html_attrs[:id], trigger, 'menu')
 
     class ItemTag < BaseComponent
       VARIANTS = { default: '' }.freeze
