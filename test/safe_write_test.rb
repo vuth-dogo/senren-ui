@@ -132,6 +132,7 @@ module Senren
       # Belt to the O_EXCL braces: an unguessable name means the attacker has
       # nothing to pre-place in the first place.
       def test_the_temp_name_is_unpredictable
+        original_singleton_methods = SecureRandom.singleton_class.instance_methods(false)
         original_hex = SecureRandom.method(:hex)
         # Fixed outputs avoid chance collisions and may legitimately contain PID digits.
         random_values = %w[32467ed4be97528a8119f179 abcdef0123456789abcdef01]
@@ -160,7 +161,12 @@ module Senren
           assert_equal "#{random_value}.tmp", suffix, 'the secure random value must determine the temp name'
         end
       ensure
-        SecureRandom.define_singleton_method(:hex, original_hex)
+        if original_singleton_methods.include?(:hex)
+          SecureRandom.define_singleton_method(:hex, original_hex)
+        else
+          SecureRandom.singleton_class.send(:remove_method, :hex)
+        end
+        assert_equal original_singleton_methods.sort, SecureRandom.singleton_class.instance_methods(false).sort
       end
 
       def test_mkdir_p_accepts_a_symlink_pointing_inside
