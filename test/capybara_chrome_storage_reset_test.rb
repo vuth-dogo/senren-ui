@@ -15,7 +15,7 @@ class CapybaraChromeStorageResetTest < Minitest::Test
       calls << [command, params]
       :cdp_result
     end
-    @driver = Class.new do
+    @driver = Class.new(Capybara::Driver::Base) do
       include Capybara::Selenium::Driver::ChromeDriver
 
       define_method(:browser) { browser }
@@ -50,6 +50,33 @@ class CapybaraChromeStorageResetTest < Minitest::Test
     assert_equal [
       ['Network.clearBrowserCookies', {}],
       ['Storage.clearDataForOrigin', { origin: 'https://example.test', storageTypes: 'local_storage' }]
+    ], @calls
+  end
+
+  def test_local_storage_clears_only_the_owning_session_origins
+    server = Struct.new(:base_url).new('http://127.0.0.1:9876')
+    config = Struct.new(:app_host).new('https://owning.example.test/app')
+    @driver.session = Struct.new(:server, :config).new(server, config)
+
+    with_origins('http://127.0.0.1:4567', 'https://current.example.test/app') do
+      @driver.send(:execute_cdp, 'Storage.clearDataForOrigin', origin: '*', storageTypes: 'local_storage')
+    end
+
+    assert_equal [
+      ['Network.clearBrowserCookies', {}],
+      ['Storage.clearDataForOrigin', { origin: 'http://127.0.0.1:9876', storageTypes: 'local_storage' }],
+      ['Storage.clearDataForOrigin', { origin: 'https://owning.example.test', storageTypes: 'local_storage' }]
+    ], @calls
+  end
+
+  def test_local_storage_strips_app_host_credentials_and_deduplicates_the_origin
+    with_origins('https://example.test:8443', 'https://user:pass@example.test:8443/app?locale=vi#top') do
+      @driver.send(:execute_cdp, 'Storage.clearDataForOrigin', origin: '*', storageTypes: 'local_storage')
+    end
+
+    assert_equal [
+      ['Network.clearBrowserCookies', {}],
+      ['Storage.clearDataForOrigin', { origin: 'https://example.test:8443', storageTypes: 'local_storage' }]
     ], @calls
   end
 
@@ -111,8 +138,11 @@ class CapybaraChromeStorageResetTest < Minitest::Test
   def with_origins(server_url, app_host, &block)
     server = server_url && Struct.new(:base_url).new(server_url)
     session = Struct.new(:server).new(server)
+    config = Struct.new(:app_host).new(app_host)
     with_capybara_value(:current_session, session) do
-      with_capybara_value(:app_host, app_host, &block)
+      with_capybara_value(:app_host, app_host) do
+        with_capybara_value(:session_options, config, &block)
+      end
     end
   end
 

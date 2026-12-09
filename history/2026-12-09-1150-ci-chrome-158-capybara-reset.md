@@ -63,3 +63,29 @@ parser/Ruby patch-version warning; neither prevented the checks from passing.
   prove command translation and version gating, not Chrome's actual storage state.
 - Remove this workaround when Capybara ships its fix; versions above 3.40.0
   deliberately receive no prepend.
+
+## Review fixes F1 / F2
+
+- F1: resolve the server from the driver's owning `session` (falling back to
+  `Capybara.current_session` only without an owner) and app host from the driver's
+  `session_options`. Tests inherit Capybara's real base-driver accessors.
+- F2: explicitly clear URI user/password before origin deduplication.
+- RED on `709d1b0`, before either implementation change: ran the focused command
+  below with `--name test_local_storage_clears_only_the_owning_session_origins`;
+  exit 1, `1 runs, 1 assertions, 1 failures, 0 errors, 0 skips`. Actual origins
+  were the current session's `:4567` / `current.example.test`, rather than the
+  owner's `:9876` / `owning.example.test`.
+- RED on `709d1b0`: the same command with
+  `--name test_local_storage_strips_app_host_credentials_and_deduplicates_the_origin`;
+  exit 1, `1 runs, 1 assertions, 1 failures, 0 errors, 0 skips`. The synthetic
+  credential-bearing app host produced an extra origin instead of deduplicating.
+- `bundle exec ruby -Itest test/capybara_chrome_storage_reset_test.rb`: exit 0,
+  `9 runs, 31 assertions, 0 failures, 0 errors, 0 skips`.
+- `bin/test`: exit 0,
+  `279 runs, 2669 assertions, 0 failures, 0 errors, 0 skips`.
+- `bundle exec rubocop`: exit 0, `180 files inspected, no offenses detected`.
+- `git diff --check`: passed. No browser, GUI, dev server, Chrome profile,
+  system tests, `.env*` reads, push, or PR.
+- Commit preparation: `git add` exited 128 because the sandbox denied creating
+  `.git/worktrees/ci-chrome-158/index.lock` (`Operation not permitted`). The
+  requested commit could not run; all three changed files remain uncommitted.
