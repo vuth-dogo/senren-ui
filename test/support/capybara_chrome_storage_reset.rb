@@ -20,10 +20,12 @@ module CapybaraChromeStorageReset
   end
 
   def chrome_storage_reset_origins
-    [Capybara.current_session.server&.base_url, Capybara.app_host].compact.map do |url|
+    reset_session = session || Capybara.current_session
+    [reset_session.server&.base_url, session_options.app_host].compact.map do |url|
       uri = URI.parse(url)
       uri.path = ''
-      uri.query = uri.fragment = uri.userinfo = nil
+      uri.query = uri.fragment = nil
+      uri.user = uri.password = nil
       uri.to_s
     end.uniq
   end
