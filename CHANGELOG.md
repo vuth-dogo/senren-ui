@@ -7,6 +7,15 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 v0.x is a pre-stable line: minor bumps may break things; patch bumps are
 bug fixes only.
 
+## [Unreleased]
+
+### Security
+
+- Update development and test Ruby dependencies to patched releases, including
+  Rails 8.1.4.1, Rack, Puma, HTML sanitizers, Nokogiri, Addressable, and
+  websocket-driver. Older Rails matrix lines retain documented upstream
+  vulnerabilities; host apps must update their own dependencies.
+
 ## [0.4.2] — 2026-10-26
 
 ### Security
