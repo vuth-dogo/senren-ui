@@ -7,18 +7,32 @@ class PopupIndicatorsTest < ViewComponent::TestCase
   COMPONENTS = [Senren::DropdownMenuComponent, Senren::PopoverComponent].freeze
 
   COMPONENTS.each do |klass|
-    define_method("test_#{klass.name.demodulize.underscore}_repeated_triggers_have_instance_unique_panel_ids") do
-      fragments = [false, false, true, true].map do |icon_only|
-        render_popup(klass, label: icon_only ? '' : 'Actions', button: true,
-                            caller_icon: icon_only, indicator: !icon_only).to_html
+    define_method("test_#{klass.name.demodulize.underscore}_different_raw_triggers_have_distinct_panel_ids") do
+      text = render_popup(klass, label: 'Actions').at_css('[hidden]')['id']
+      different_label = render_popup(klass, label: 'Settings').at_css('[hidden]')['id']
+      button = render_popup(klass, label: 'Actions', button: true).at_css('[hidden]')['id']
+
+      refute_equal text, different_label
+      refute_equal text, button, 'raw HTML, including tags and attributes, identifies the trigger'
+    end
+
+    define_method("test_#{klass.name.demodulize.underscore}_identical_inputs_produce_identical_panel_ids") do
+      [false, true].each do |icon_only|
+        fragments = Array.new(2) do
+          render_popup(klass, label: icon_only ? '' : 'Actions', button: true,
+                              caller_icon: icon_only, indicator: !icon_only).to_html
+        end
+        assert_equal fragments.first, fragments.last, 'identical inputs must render byte-identically (Plan 023)'
       end
+    end
+
+    define_method("test_#{klass.name.demodulize.underscore}_distinct_root_ids_resolve_to_their_own_panels") do
+      fragments = %w[row-1 row-2].map { |id| render_popup(klass, label: 'Actions', button: true, id: id).to_html }
       doc = Nokogiri::HTML5.fragment(fragments.join)
-      panels = doc.css('[role="menu"], [role="dialog"]')
-      assert_equal 4, panels.map { |panel| panel['id'] }.uniq.size,
-                   "#{klass}: repeated Actions and icon-only triggers must not share panel IDs (L1)"
+      assert_equal 2, doc.css('[hidden]').map { |panel| panel['id'] }.uniq.size
       doc.css('[data-senren-component]').each do |root|
         trigger = root.at_css('[aria-controls]')
-        panel = root.at_css('[role="menu"], [role="dialog"]')
+        panel = root.at_css('[hidden]')
         assert_equal panel['id'], trigger['aria-controls']
         destinations = doc.css('[id]').select { |node| node['id'] == trigger['aria-controls'] }
         assert_equal [panel], destinations
@@ -101,6 +115,15 @@ class PopupIndicatorsTest < ViewComponent::TestCase
     COMPONENTS.each do |klass|
       panel = render_popup(klass, id: 'long-popup-' * 100).at_css('[hidden]')
       assert_operator panel['id'].length, :<=, 64, klass.name
+    end
+  end
+
+  def test_generated_panel_ids_are_bounded_even_for_long_raw_triggers
+    COMPONENTS.each do |klass|
+      first = render_popup(klass, label: 'Long trigger ' * 1000, button: true).at_css('[hidden]')['id']
+      repeated = render_popup(klass, label: 'Long trigger ' * 1000, button: true).at_css('[hidden]')['id']
+      assert_operator first.length, :<=, 64, klass.name
+      assert_equal first, repeated
     end
   end
 

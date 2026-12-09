@@ -33,9 +33,10 @@ Two other things worth knowing up front:
 DropdownMenu and Popover keep caller trigger HTML opaque and do not parse it
 at runtime. If you supply a `[data-senren-chevron]`, pass `indicator: false` to
 avoid a duplicate before JavaScript; enhancement also removes the generated
-indicator when a usable caller chevron exists. Pass root `id:` for stable panel
-IDs across Turbo morphs, fragment caching, and snapshots. Without it, panel IDs
-are unique per component instance; repeated cached fragments need distinct IDs.
+indicator when a usable caller chevron exists. Panel IDs are deterministic,
+derived from raw trigger strings or explicit root `id:` alone when supplied.
+Identical inputs intentionally collide. Repeated instances must pass distinct
+`id:` values, per [Plan 023](plans/023_deterministic_ids_and_value_driven_state.md).
 
 This is not a gem-wide no-parsing guarantee: DataTable extracts sort text from
 HTML-safe cells with Nokogiri, supplied transitively by Rails. The rich text

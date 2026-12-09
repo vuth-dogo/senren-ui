@@ -55,12 +55,14 @@ bug fixes only.
   actual button/link/role=button after enhancement. Expansion ARIA moves from
   the generic wrapper to that control. Plain-text triggers use the wrapper as
   their keyboard-operable role=button fallback.
-- Without root `id:`, generated panel IDs are unique per component instance
-  and memoized so each trigger references its own panel, including repeated
-  labels and icon-only triggers. Pass `id:` for stable IDs across Turbo morphs,
-  fragment caching, and snapshots; repeated cached fragments must pass distinct
-  IDs. Explicit IDs produce bounded deterministic panel IDs independent of
-  trigger markup. Avoid selectors that depend on old label-derived panel IDs.
+- DropdownMenu and Popover panel IDs are deterministic: without root `id:`,
+  a short digest of the raw trigger string identifies the panel (no HTML
+  parsing); explicit `id:` alone takes precedence. Identical inputs produce
+  identical IDs by design. Repeated instances, such as one Actions menu per
+  table row or repeated icon-only triggers, must pass distinct `id:` values,
+  including cached fragments. This follows [Plan 023, decisions 1–3](plans/023_deterministic_ids_and_value_driven_state.md).
+  IDs stay short even for long trigger markup or root IDs. Avoid selectors
+  that depend on earlier panel-ID formats.
 
 ### Refreshing installed components
 

@@ -1,4 +1,4 @@
-# Plan 032 — Complete open and closed indicators (U3 / U3b / U3c)
+# Plan 032 — Complete open and closed indicators (U3 / U3b / U3c / U3d)
 
 ## Purpose
 
@@ -26,10 +26,12 @@ DropdownMenu, Popover, and Sidebar. Base: main `73418d3`.
   closed wrapper; the hidden popup already requires JavaScript to operate.
 - Popover synchronizes actual-trigger `aria-expanded` and `aria-controls` with
   panel visibility for toggle, close, Escape, and outside click. Assign a
-  memoized per-instance unique panel ID without `id:`, and a bounded deterministic
-  digest of explicit root `id:` otherwise. Pass `id:` for stable morphs, caching
-  and snapshots; repeated cached fragments must use distinct IDs. Labels never
-  determine identity. Preserve an existing
+  bounded deterministic panel ID via `senren_dom_id`: hash the raw trigger
+  string without parsing HTML, or explicit root `id:` alone when supplied.
+  Identical inputs intentionally collide; repeated instances (e.g. an Actions
+  menu per table row) and cached fragments must pass distinct `id:` values,
+  following [Plan 023, decisions 1–3](023_deterministic_ids_and_value_driven_state.md).
+  Preserve an existing
   caller `aria-controls` IDREFs and append the actual popup panel ID once.
 - Sidebar swaps panel-expand (compact rail) and panel-collapse (expanded) SVGs using only
   `group-aria-expanded` visibility utilities on its existing ARIA button.
@@ -239,7 +241,7 @@ user's instruction, leave all U3b changes uncommitted on the original branch at
 c42cd20. The history records this result and the requested co-author footer.
 
 
-## U3c lead decisions (D-U3-ID; supersedes U3b D3/D4 above)
+## U3c lead decisions (historical; D-U3-ID superseded by D-U3-ID2 below)
 
 - L1: Remove label hashing. Memoize a per-instance `SecureRandom.hex(4)` fallback;
   keep explicit root IDs deterministic. Test repeated Actions and icon-only
@@ -264,3 +266,39 @@ i18n 111 keys, templates 69). `git diff --check` is clean. Exact RED/GREEN and
 limits: `history/2026-12-09-1649-toggle-indicator-u3c.md`. Staging was sandbox-denied
 creating `.git/worktrees/toggle-followup/index.lock` (`Operation not permitted`);
 changes remain uncommitted on the original branch, per the user's fallback.
+
+
+## Round U3d — D-U3-ID2 (base a6cac13)
+
+Recorded project decisions win: D-U3-ID conflicted with
+[Plan 023, decisions 1–3](023_deterministic_ids_and_value_driven_state.md)
+(derive IDs, make collisions loud, keep explicit `id:` as the escape hatch).
+D-U3-ID2 supersedes U3c L1 and U3b's parsed-label identity strategy.
+
+- Derive DropdownMenu and Popover panel IDs via `senren_dom_id` from a short
+  SHA-256 digest of the raw trigger string, without HTML parsing. When a root
+  `id:` is supplied (symbol or string key), use that explicit identity alone.
+  Namespace explicit IDs and raw triggers separately; keep output bounded.
+- Identical inputs produce identical IDs by design. Repeated instances, such
+  as one Actions menu per table row or icon-only controls, must pass distinct
+  `id:` values. Component comments and CHANGELOG migration notes point to
+  Plan 023; cached fragments follow the same rule.
+- Restore Plan 023, the base-helper comment, and the original registry
+  determinism test byte-for-byte from main; remove popup-specific explicit-ID
+  workarounds, including the i18n equivalence fixture.
+- Preserve U3c's opaque slots, controller-side deduplication ignoring inert
+  content, Space/Enter link-button behavior, and ARIA on the real trigger.
+- Regressions cover different trigger strings, raw markup as identity,
+  identical-input byte stability (including icon-only triggers), explicit-ID
+  panel/IDREF resolution, and short IDs for long trigger strings. Exercise the
+  existing accessibility duplicate-ID assertion on identical-input popups to
+  prove collisions remain visible.
+
+U3d verification: all eight requested checks pass (unit 280/2691,
+integration 139/888, RuboCop 183 files, ERB 68, controllers 26, Bun 40/330,
+i18n 111 keys, templates 69). Focused RED: 44/207 with 6 expected failures;
+GREEN: 44/219 with no failures. The requested three-file diff against main
+is empty, `git diff --check` passes, and the final read-only review found no
+issues. Staging was sandbox-denied creating `index.lock`; changes remain
+uncommitted on the original branch at `a6cac13`. Exact evidence and limits:
+[U3d history](../history/2026-12-09-1655-toggle-indicator-u3d.md).

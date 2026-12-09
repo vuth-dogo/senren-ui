@@ -45,14 +45,6 @@ Current Stimulus API usage across 25 controllers: `static values` 6, and
 `static outlets`, `static classes`, `this.dispatch()`, and `ValueChanged`
 callbacks **zero**.
 
-## Current popup exception (D-U3-ID, U3c)
-
-DropdownMenu and Popover use a memoized per-instance random panel ID when no
-root `id:` is supplied. Explicit `id:` produces deterministic panel IDs for
-Turbo morphs, caching and snapshots; repeated cached fragments must use distinct
-IDs. Plan 032 records this exception to the original blanket policy below.
-The registry determinism test supplies explicit IDs for these two components.
-
 ## Decisions
 
 1. **Derive ids, never generate them.** A `senren_dom_id` helper on

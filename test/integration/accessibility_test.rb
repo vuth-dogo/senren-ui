@@ -42,11 +42,29 @@ class AccessibilityTest < ApplicationIntegrationTestCase
   # <label for> that points at them: the browser resolves the first match.
   def test_element_ids_are_unique
     each_page do |path, doc|
-      ids = doc.css('[id]').map { |node| node['id'] }
-      duplicates = ids.tally.select { |_, count| count > 1 }.keys
-
-      assert_empty duplicates, "#{path} has duplicate ids: #{duplicates.join(', ')}"
+      assert_unique_element_ids(doc, path)
     end
+  end
+
+  def test_duplicate_id_check_rejects_identical_popup_inputs
+    [Senren::DropdownMenuComponent, Senren::PopoverComponent].each do |klass|
+      fragments = Array.new(2) do
+        ApplicationController.render(
+          inline: '<%= render component do |popup| %><% popup.with_trigger { "Actions" } %><% end %>',
+          locals: { component: klass.new }
+        )
+      end
+      doc = Nokogiri::HTML5.fragment(fragments.join)
+      error = assert_raises(Minitest::Assertion) { assert_unique_element_ids(doc, klass.name) }
+      assert_includes error.message, doc.at_css('[hidden]')['id']
+    end
+  end
+
+  def assert_unique_element_ids(doc, path)
+    ids = doc.css('[id]').map { |node| node['id'] }
+    duplicates = ids.tally.select { |_, count| count > 1 }.keys
+
+    assert_empty duplicates, "#{path} has duplicate ids: #{duplicates.join(', ')}"
   end
 
   def test_roles_are_valid_aria_roles

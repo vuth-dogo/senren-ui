@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'digest'
-require 'securerandom'
 
 module Senren
   class PopoverComponent < BaseComponent
@@ -24,13 +23,15 @@ module Senren
       @indicator
     end
 
-    # Without id:, each instance gets a unique, memoized panel ID. Pass id:
-    # for stable Turbo morphs, fragment caching and snapshots. Repeated cached
-    # fragments must pass distinct IDs; labels never determine identity.
+    # Derive a bounded panel ID from the raw trigger string, without parsing
+    # HTML. Explicit root id: alone takes precedence. Identical inputs produce
+    # identical IDs by design (plans/023, decisions 1-3); repeated instances
+    # (e.g. an Actions menu per table row) must pass distinct id: values.
     def panel_id
       @panel_id ||= begin
         root_id = html_attrs[:id].presence || html_attrs['id'].presence
-        identity = root_id ? Digest::SHA256.hexdigest("id:#{root_id}")[0, 12] : SecureRandom.hex(4)
+        seed = root_id ? "id:#{root_id}" : "trigger:#{trigger}"
+        identity = Digest::SHA256.hexdigest(seed)[0, 12]
         senren_dom_id(identity, 'panel')
       end
     end
