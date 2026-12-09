@@ -30,6 +30,17 @@ Two other things worth knowing up front:
 - They are copied into your app under `app/components/senren/`, so they are
   yours to read and edit rather than an opaque dependency.
 
+DropdownMenu and Popover keep caller trigger HTML opaque and do not parse it
+at runtime. If you supply a `[data-senren-chevron]`, pass `indicator: false` to
+avoid a duplicate before JavaScript; enhancement also removes the generated
+indicator when a usable caller chevron exists. Pass root `id:` for stable panel
+IDs across Turbo morphs, fragment caching, and snapshots. Without it, panel IDs
+are unique per component instance; repeated cached fragments need distinct IDs.
+
+This is not a gem-wide no-parsing guarantee: DataTable extracts sort text from
+HTML-safe cells with Nokogiri, supplied transitively by Rails. The rich text
+editor also parses pasted HTML in the browser.
+
 ## Installation
 
 Add to your Rails app's `Gemfile`:

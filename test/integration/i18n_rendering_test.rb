@@ -211,6 +211,8 @@ class I18nRenderingTest < ViewComponent::TestCase
   end
 
   def render_case(name, args)
+    # Compare locale output using stable popup identity, not random fallback IDs.
+    args = { id: "i18n-#{name}" }.merge(args) if %w[dropdown_menu popover].include?(name)
     component = component_class(name).new(**args)
 
     html = if NEEDS_BLOCK.include?(name)

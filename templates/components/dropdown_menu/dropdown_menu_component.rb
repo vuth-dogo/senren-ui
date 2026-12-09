@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'digest'
-require 'nokogiri'
+require 'securerandom'
 
 module Senren
   # A trigger and an absolutely positioned menu.
@@ -18,39 +18,28 @@ module Senren
     VARIANTS = { default: '' }.freeze
     SIZES    = { md: '' }.freeze
 
-    # Set indicator: false for icon-only triggers. Caller trigger HTML stays
-    # opaque; Stimulus moves the chevron inside its actual interactive control.
+    # Set indicator: false for icon-only triggers or caller chevrons to avoid
+    # a pre-JS duplicate. Caller HTML stays opaque: no runtime HTML parsing.
+    # Stimulus moves the generated glyph into the control, or removes it when
+    # the live trigger already contains a caller [data-senren-chevron].
     def initialize(indicator: true, class_name: nil, **html)
       super(variant: :default, size: :md, class_name: class_name, **html)
       @indicator = indicator
     end
 
-    # Inspect only: the opaque slot is rendered unchanged, never re-serialized.
-    # Avoid a duplicate even in SSR; the controller also handles older markup.
     def indicator?
-      @indicator && trigger_fragment.at_css('[data-senren-chevron]').nil?
+      @indicator
     end
 
-    # Keep identity independent of trigger tags, attributes and decorative SVGs.
-    # Explicit root IDs distinguish equal labels (including icon-only controls).
+    # Without id:, each instance gets a unique, memoized panel ID. Pass id:
+    # for stable Turbo morphs, fragment caching and snapshots. Repeated cached
+    # fragments must pass distinct IDs; labels never determine identity.
     def panel_id
-      root_id = html_attrs[:id].presence || html_attrs['id'].presence
-      identity = root_id ? "id:#{root_id}" : "label:#{trigger_label}"
-      senren_dom_id(Digest::SHA256.hexdigest(identity.to_s)[0, 12], 'menu')
-    end
-
-    private
-
-    def trigger_fragment
-      fragment = Nokogiri::HTML.fragment(trigger.to_s)
-      fragment.css('template').remove
-      fragment
-    end
-
-    def trigger_label
-      fragment = trigger_fragment
-      fragment.css('svg, [aria-hidden="true"], [hidden], script, style').remove
-      fragment.text.squish
+      @panel_id ||= begin
+        root_id = html_attrs[:id].presence || html_attrs['id'].presence
+        identity = root_id ? Digest::SHA256.hexdigest("id:#{root_id}")[0, 12] : SecureRandom.hex(4)
+        senren_dom_id(identity, 'menu')
+      end
     end
 
     class ItemTag < BaseComponent

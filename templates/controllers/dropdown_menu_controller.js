@@ -113,7 +113,10 @@ export default class extends Controller {
     // A caller's state icon takes precedence over the generated SVG. Never
     // recreate nodes on connect: cached/moved indicators remain idempotent.
     const generated = this.hasIndicatorTarget ? this.indicatorTarget : null
+    // Template contents are detached; noscript is text with scripting enabled.
+    // Also ignore inert descendants in programmatically built/legacy DOMs.
     const chevrons = Array.from(this.triggerTarget.querySelectorAll("[data-senren-chevron]"))
+      .filter((chevron) => !chevron.closest("template, noscript"))
     const custom = chevrons.find((chevron) => chevron !== generated)
     if (generated && custom) generated.remove()
     const indicator = custom || generated

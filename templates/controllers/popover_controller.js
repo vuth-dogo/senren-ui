@@ -35,8 +35,11 @@ export default class extends Controller {
   }
 
   onTriggerKey(event) {
-    // Native buttons/links already generate a click for keyboard activation.
-    if (this._triggerControl().matches("button, a[href]")) return
+    const control = this._triggerControl()
+    // Buttons activate natively on Enter/Space; links only on Enter. Leave
+    // native Enter to its click so anchors acting as buttons toggle once.
+    if (control.matches("button")) return
+    if (control.matches("a[href]") && event.key !== " ") return
     if (["Enter", " "].includes(event.key)) this.toggle(event)
   }
 
@@ -95,7 +98,10 @@ export default class extends Controller {
     // A caller's state icon takes precedence over the generated SVG. Never
     // recreate nodes on connect: cached/moved indicators remain idempotent.
     const generated = this.hasIndicatorTarget ? this.indicatorTarget : null
+    // Template contents are detached; noscript is text with scripting enabled.
+    // Also ignore inert descendants in programmatically built/legacy DOMs.
     const chevrons = Array.from(this.triggerTarget.querySelectorAll("[data-senren-chevron]"))
+      .filter((chevron) => !chevron.closest("template, noscript"))
     const custom = chevrons.find((chevron) => chevron !== generated)
     if (generated && custom) generated.remove()
     const indicator = custom || generated

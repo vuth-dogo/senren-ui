@@ -27,9 +27,9 @@ class GemPackagingTest < Minitest::Test
                  'runtime dependencies should contain only the framework and required security constraints'
   end
 
-  # nokogiri is used only by component tests to parse rendered HTML. Shipping it
-  # as a runtime dependency would force every consumer to build a native
-  # extension for a gem that never parses HTML.
+  # Rails already supplies Nokogiri transitively. Component tests and
+  # DataTable's HTML-safe cell sort-text extraction use it; popup triggers stay
+  # opaque and never parse HTML. No separate direct dependency is needed.
   def test_nokogiri_is_not_a_runtime_dependency
     refute_includes spec.runtime_dependencies.map(&:name), 'nokogiri'
   end

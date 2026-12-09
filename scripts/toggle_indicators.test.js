@@ -38,8 +38,8 @@ const originalDocument = globalThis.document
 afterEach(() => { globalThis.document = originalDocument })
 
 async function popup(name, {
-  nested = true, indicator = true, controls, initiallyOpen = false,
-  controlTag = "button", tabindex, classes = [], legacy = false, customChevron = false, callerIcon = false, customOutside = false,
+  nested = true, indicator = true, controls, initiallyOpen = false, href,
+  controlTag = "button", tabindex, classes = [], legacy = false, customChevron = false, callerIcon = false, customOutside = false, inertChevron,
 } = {}) {
   const listeners = new Map()
   globalThis.document = {
@@ -54,8 +54,12 @@ async function popup(name, {
   const button = nested ? trigger(undefined) : wrapper
   const icon = indicator ? { dataset: {}, parentNode: wrapper } : undefined
   const custom = customChevron ? { dataset: {}, parentNode: customOutside ? wrapper : button } : undefined
+  const inert = inertChevron ? { dataset: {}, parentNode: { tagName: inertChevron } } : undefined
   const decoration = callerIcon ? { dataset: {}, parentNode: button } : undefined
   const descendants = (node, child) => child && (child.parentNode === node || (node === wrapper && child.parentNode === button))
+  for (const chevron of [icon, custom, inert].filter(Boolean)) {
+    chevron.closest = () => chevron === inert ? inert.parentNode : null
+  }
   if (icon) icon.remove = () => { icon.parentNode = null; instance.hasIndicatorTarget = false }
 
   const panel = { id: `${name}-panel`, hidden: true, querySelectorAll: () => [] }
@@ -72,7 +76,7 @@ async function popup(name, {
     })
     node.querySelector = (selector) => selector.includes("button") && nested ? button : node.querySelectorAll(selector)[0] || null
     node.querySelectorAll = (selector) => {
-      if (selector === "[data-senren-chevron]") return [custom, icon].filter((child) => descendants(node, child))
+      if (selector === "[data-senren-chevron]") return [inert, custom, icon].filter((child) => (child === inert && inert !== undefined) || descendants(node, child))
       if (selector === "[data-senren-indicator]") return descendants(node, icon) ? [icon] : []
       return []
     }
@@ -81,6 +85,7 @@ async function popup(name, {
     node.focus = () => {}
   }
   if (nested && controlTag !== "button") button.setAttribute("role", "button")
+  if (href !== undefined) button.setAttribute("href", href)
   if (tabindex !== undefined) button.setAttribute("tabindex", tabindex)
   if (controls) button.setAttribute("aria-controls", controls)
   wrapper.setAttribute("aria-controls", panel.id)
@@ -104,7 +109,7 @@ async function popup(name, {
   instance.initialize?.()
   instance.openValueChanged(open)
   instance.connect?.()
-  return { instance, wrapper, button, icon, panel, listeners, events, custom, decoration }
+  return { instance, wrapper, button, icon, panel, listeners, events, custom, decoration, inert }
 }
 
 describe("popup indicators and interactive trigger ARIA", () => {
@@ -151,6 +156,21 @@ describe("popup indicators and interactive trigger ARIA", () => {
       instance.connect?.()
       expect(wrapper.querySelectorAll("[data-senren-chevron]")).toEqual([custom])
     })
+
+    for (const inertChevron of ["noscript", "template"]) {
+      test(`${name} ignores ${inertChevron} chevrons across reconnects`, async () => {
+        const { instance, button, icon, inert, wrapper } = await popup(name, { inertChevron })
+        for (let i = 0; i < 3; i++) {
+          expect(icon.parentNode).toBe(button)
+          expect(inert.parentNode.tagName).toBe(inertChevron)
+          const usable = wrapper.querySelectorAll("[data-senren-chevron]").filter((node) => !node.closest("template, noscript"))
+          expect(usable).toEqual([icon])
+          instance.toggle()
+          instance.disconnect()
+          instance.connect()
+        }
+      })
+    }
 
     test(`${name} moves a sibling caller chevron inside the same caller button`, async () => {
       const { button, custom } = await popup(name, { indicator: false, customChevron: true, customOutside: true })
@@ -273,6 +293,39 @@ describe("popup indicators and interactive trigger ARIA", () => {
       expect(wrapper.getAttribute("data-action").split(/\s+/).filter((token) => token === action)).toHaveLength(1)
     })
   }
+})
+
+describe("popover anchor role=button keyboard activation", () => {
+  for (const href of ["#details", undefined]) {
+    test(`anchor ${href === undefined ? "without href" : "with href"} toggles on Space and Enter exactly once`, async () => {
+      const { instance, button, panel, events } = await popup("popover", { controlTag: "a", href })
+      for (const key of [" ", "Enter"]) {
+        let prevented = false
+        const event = { key, preventDefault() { prevented = true } }
+        instance.onTriggerKey(event)
+        // Links have native Enter activation, but no native Space activation.
+        const nativeEnter = key === "Enter" && href !== undefined
+        expect(prevented).toBe(!nativeEnter)
+        if (nativeEnter && !prevented) instance.toggle({ preventDefault() {} })
+        expect(panel.hidden).toBe(false)
+        expect(button.getAttribute("aria-expanded")).toBe("true")
+        expect(events).toHaveLength(key === " " ? 1 : 2)
+        instance.close()
+        expect(panel.hidden).toBe(true)
+      }
+    })
+  }
+
+  test("a link leaves Enter to one native click", async () => {
+    const { instance, panel, events } = await popup("popover", { controlTag: "a", href: "#details" })
+    let prevented = false
+    instance.onTriggerKey({ key: "Enter", preventDefault() { prevented = true } })
+    expect(prevented).toBe(false)
+    expect(panel.hidden).toBe(true)
+    instance.toggle({ preventDefault() {} })
+    expect(panel.hidden).toBe(false)
+    expect(events).toEqual(["opened"])
+  })
 })
 
 describe("sidebar indicator state", () => {

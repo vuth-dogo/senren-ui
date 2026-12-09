@@ -4,7 +4,8 @@ require_relative '../application_integration_test_case'
 require 'view_component/test_case'
 
 # Rendering the same component with the same arguments must produce the same
-# HTML, every time and in every process.
+# HTML, every time and in every process. DropdownMenu and Popover require an
+# explicit id: for this guarantee; their fallback IDs are unique per instance.
 #
 # Eight components used to append `SecureRandom.hex` to their id, so this was
 # false. That one fact disabled four things at once:
@@ -55,13 +56,13 @@ class DeterministicRenderTest < ViewComponent::TestCase
     refute_equal first, second, 'a CSRF token that repeats across renders is a vulnerability'
   end
 
-  def test_no_component_template_generates_a_random_id
+  def test_only_popup_components_allow_instance_unique_fallback_ids
     offenders = Dir[File.expand_path('../../templates/components/**/*.rb', __dir__)].select do |path|
       File.read(path).match?(/SecureRandom|rand\(|object_id/)
     end
 
-    assert_empty offenders.map { |path| path[%r{templates/components/.*}] },
-                 'component output must be derived from its arguments, never generated'
+    unexpected = offenders.reject { |path| %w[dropdown_menu popover].include?(File.basename(File.dirname(path))) }
+    assert_empty unexpected, 'only popup components may generate instance-unique fallback IDs'
   end
 
   # The escape hatch has to keep working: an explicit id always wins.
@@ -89,7 +90,9 @@ class DeterministicRenderTest < ViewComponent::TestCase
 
   def render_component(name)
     klass = Senren.const_get("#{name.split('_').map { |word| word[0].upcase + word[1..] }.join}Component")
-    component = klass.new(**REQUIRED_ARGS.fetch(name, {}))
+    args = REQUIRED_ARGS.fetch(name, {})
+    args = args.merge(id: "stable-#{name}") if %w[dropdown_menu popover].include?(name)
+    component = klass.new(**args)
 
     if NEEDS_BLOCK.include?(name)
       render_inline(component) { 'content' }.to_html

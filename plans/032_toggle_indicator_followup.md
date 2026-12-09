@@ -1,4 +1,4 @@
-# Plan 032 — Complete open and closed indicators (U3 / U3b)
+# Plan 032 — Complete open and closed indicators (U3 / U3b / U3c)
 
 ## Purpose
 
@@ -14,8 +14,10 @@ DropdownMenu, Popover, and Sidebar. Base: main `73418d3`.
   panel styling, caller attributes, and content-panel APIs remain available.
 - Slots return opaque rendered HTML (including arbitrary caller buttons and
   ViewComponents). Do not re-serialize or mark it HTML-safe to inject an SVG into the
-  slot on the server. U3b permits read-only parsing to detect an existing
-  `[data-senren-chevron]` and suppress the generated sibling in SSR. Keep the existing wrapper and render a decorative chevron
+  slot on the server. U3c removes all runtime parsing from these components.
+  Render the generated sibling unless `indicator: false`; callers with their own
+  `[data-senren-chevron]` should opt out to avoid a pre-JS duplicate. Keep the
+  existing wrapper and render a decorative chevron
   there with `group-aria-expanded:rotate-180`. During Stimulus initialization,
   move that existing SVG node into the real button/link/role=button, add `group`
   there, and move expansion ARIA from the wrapper onto that control. Plain text
@@ -23,10 +25,11 @@ DropdownMenu, Popover, and Sidebar. Base: main `73418d3`.
   introduced. Before JavaScript, caller-button ARIA/chevron remain on the
   closed wrapper; the hidden popup already requires JavaScript to operate.
 - Popover synchronizes actual-trigger `aria-expanded` and `aria-controls` with
-  panel visibility for toggle, close, Escape, and outside click. Assign short, stable
-  panel IDs using a bounded digest of explicit root identity or the plain-text
-  label (never the trigger tags/attributes/SVG paths). Explicit root `id:`
-  distinguishes otherwise identical labels and icon-only instances. Preserve an existing
+  panel visibility for toggle, close, Escape, and outside click. Assign a
+  memoized per-instance unique panel ID without `id:`, and a bounded deterministic
+  digest of explicit root `id:` otherwise. Pass `id:` for stable morphs, caching
+  and snapshots; repeated cached fragments must use distinct IDs. Labels never
+  determine identity. Preserve an existing
   caller `aria-controls` IDREFs and append the actual popup panel ID once.
 - Sidebar swaps panel-expand (compact rail) and panel-collapse (expanded) SVGs using only
   `group-aria-expanded` visibility utilities on its existing ARIA button.
@@ -234,3 +237,30 @@ U3b commit outcome: staging was sandbox-denied creating
 `.git/worktrees/toggle-followup/index.lock` (`Operation not permitted`). Per the
 user's instruction, leave all U3b changes uncommitted on the original branch at
 c42cd20. The history records this result and the requested co-author footer.
+
+
+## U3c lead decisions (D-U3-ID; supersedes U3b D3/D4 above)
+
+- L1: Remove label hashing. Memoize a per-instance `SecureRandom.hex(4)` fallback;
+  keep explicit root IDs deterministic. Test repeated Actions and icon-only
+  triggers, panel/IDREF agreement, and stable explicit IDs. Adapt the registry
+  determinism test to use explicit popup IDs and narrow its random-ID exception.
+- L2: No runtime HTML parsing in DropdownMenu or Popover. Always render the marked
+  glyph unless `indicator: false`; deduplicate against the live DOM, ignoring
+  inert template/noscript content, and remain idempotent on reconnect. Document
+  explicit opt-out for pre-JS duplicate avoidance. A gem-wide “never parses HTML”
+  claim remains false: DataTable parses HTML-safe cell sort text via Nokogiri and
+  the rich text editor parses pasted HTML in the browser. README and packaging
+  commentary state this scope rather than reinstating the inaccurate claim.
+- R3: Popover anchors acting as buttons handle Space with preventDefault and
+  toggle once; anchors with href retain native Enter activation. Anchors without
+  href use the role-button Enter/Space fallback. Cover both forms without browsers.
+- Observe RED for each finding before implementation; run the same eight checks
+  listed above, never system tests. Record exact results in a U3c history entry.
+
+U3c verification: all eight checks pass (unit 280/2691, integration 133/872,
+RuboCop 183 files, ERB 68, controllers 26, Bun 40 tests/330 expectations,
+i18n 111 keys, templates 69). `git diff --check` is clean. Exact RED/GREEN and
+limits: `history/2026-12-09-1649-toggle-indicator-u3c.md`. Staging was sandbox-denied
+creating `.git/worktrees/toggle-followup/index.lock` (`Operation not permitted`);
+changes remain uncommitted on the original branch, per the user's fallback.

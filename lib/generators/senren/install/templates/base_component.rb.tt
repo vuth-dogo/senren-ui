@@ -97,7 +97,9 @@ module Senren
     # Two components with identical identifying inputs on one page now produce
     # the same id and the accessibility test fails. That is deliberate: the
     # caller should pass an explicit `id:`. A random suffix hid the collision
-    # instead of resolving it.
+    # instead of resolving it. DropdownMenu and Popover have a deliberate
+    # exception: memoized random fallback IDs when id: is absent. Pass distinct
+    # explicit IDs for stable morphs, cached fragments and snapshots.
     def senren_dom_id(*parts)
       seed = parts.flatten.map(&:to_s).reject(&:empty?).join('-')
       base = "senren-#{senren_component_name.tr('_', '-')}"

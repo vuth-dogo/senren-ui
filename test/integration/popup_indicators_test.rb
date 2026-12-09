@@ -7,6 +7,31 @@ class PopupIndicatorsTest < ViewComponent::TestCase
   COMPONENTS = [Senren::DropdownMenuComponent, Senren::PopoverComponent].freeze
 
   COMPONENTS.each do |klass|
+    define_method("test_#{klass.name.demodulize.underscore}_repeated_triggers_have_instance_unique_panel_ids") do
+      fragments = [false, false, true, true].map do |icon_only|
+        render_popup(klass, label: icon_only ? '' : 'Actions', button: true,
+                            caller_icon: icon_only, indicator: !icon_only).to_html
+      end
+      doc = Nokogiri::HTML5.fragment(fragments.join)
+      panels = doc.css('[role="menu"], [role="dialog"]')
+      assert_equal 4, panels.map { |panel| panel['id'] }.uniq.size,
+                   "#{klass}: repeated Actions and icon-only triggers must not share panel IDs (L1)"
+      doc.css('[data-senren-component]').each do |root|
+        trigger = root.at_css('[aria-controls]')
+        panel = root.at_css('[role="menu"], [role="dialog"]')
+        assert_equal panel['id'], trigger['aria-controls']
+        destinations = doc.css('[id]').select { |node| node['id'] == trigger['aria-controls'] }
+        assert_equal [panel], destinations
+      end
+    end
+
+    define_method("test_#{klass.name.demodulize.underscore}_memoizes_its_panel_id") do
+      component = klass.new
+      doc = render_inline(component) { |popup| popup.with_trigger { 'Actions' } }
+      assert_equal doc.at_css('[aria-controls]')['aria-controls'], component.panel_id
+      assert_equal doc.at_css('[role="menu"], [role="dialog"]')['id'], component.panel_id
+    end
+
     define_method("test_#{klass.name.demodulize.underscore}_default_text_slot_has_an_aria_bound_indicator") do
       doc = render_popup(klass)
       trigger = doc.at_css('[data-action*="#toggle"]')
@@ -69,9 +94,6 @@ class PopupIndicatorsTest < ViewComponent::TestCase
       button = render_popup(klass, id: 'stable-popup', button: true)
       assert_equal text.at_css('[hidden]')['id'], button.at_css('[hidden]')['id'],
                    "#{klass}: panel identity must not depend on trigger HTML"
-      plain = render_popup(klass).at_css('[hidden]')['id']
-      wrapped = render_popup(klass, button: true).at_css('[hidden]')['id']
-      assert_equal plain, wrapped, "#{klass}: default ID uses the label, not trigger markup"
     end
   end
 
@@ -82,26 +104,44 @@ class PopupIndicatorsTest < ViewComponent::TestCase
     end
   end
 
-  def test_caller_chevron_suppresses_generated_indicator_even_before_enhancement
-    COMPONENTS.each do |klass|
-      tags = ActionController::Base.helpers.tag
-      doc = render_inline(klass.new) do |popup|
-        popup.with_trigger do
-          tags.button(type: 'button') do
-            tags.svg(data: { senren_chevron: true }, aria: { hidden: true })
+  [true, false].each do |indicator|
+    define_method("test_caller_chevron_requires_explicit_opt_out_for_duplicate_free_ssr_#{indicator}") do
+      COMPONENTS.each do |klass|
+        tags = ActionController::Base.helpers.tag
+        doc = render_inline(klass.new(indicator: indicator)) do |popup|
+          popup.with_trigger do
+            tags.button(type: 'button') do
+              tags.svg(data: { senren_chevron: true }, aria: { hidden: true })
+            end
           end
         end
+        assert_equal indicator ? 1 : 0, doc.css('[data-senren-indicator]').size, klass.name
+        assert_equal indicator ? 2 : 1, doc.css('[data-senren-chevron]').size, klass.name
       end
-      assert_equal 1, doc.css('[data-senren-chevron]').size, "#{klass}: must not duplicate caller chevron in SSR"
-      assert_nil doc.at_css('[data-senren-indicator]'), 'no generated indicator beside a custom one'
     end
   end
 
-  def test_decorative_svg_titles_do_not_change_default_panel_identity
+  COMPONENTS.each do |klass|
+    define_method("test_#{klass.name.demodulize.underscore}_noscript_chevron_keeps_one_usable_indicator") do
+      tags = ActionController::Base.helpers.tag
+      render_inline(klass.new) do |popup|
+        popup.with_trigger do
+          tags.button('Actions') + tags.noscript(tags.span('v', data: { senren_chevron: true }))
+        end
+      end
+      # Scripting-enabled HTML5 treats noscript contents as text, like the live DOM.
+      doc = Nokogiri::HTML5.fragment(rendered_content, parse_noscript_content_as_text: true)
+      assert_equal 1, doc.css('[data-senren-chevron]').size, "#{klass}: needs one usable indicator (L2)"
+      refute_nil doc.at_css('[data-senren-indicator]')
+    end
+  end
+
+  def test_decorative_svg_titles_do_not_change_explicit_panel_identity
     COMPONENTS.each do |klass|
-      plain = render_popup(klass).at_css('[hidden]')['id']
-      decorated = render_popup(klass, button: true, caller_icon: 'Arrow').at_css('[hidden]')['id']
-      assert_equal plain, decorated, "#{klass}: decorative SVG text is not trigger identity"
+      plain = render_popup(klass, id: 'decorated-popup').at_css('[hidden]')['id']
+      decorated = render_popup(klass, id: 'decorated-popup', button: true, caller_icon: 'Arrow')
+                  .at_css('[hidden]')['id']
+      assert_equal plain, decorated, "#{klass}: decorative SVG text does not change explicit identity"
     end
   end
 

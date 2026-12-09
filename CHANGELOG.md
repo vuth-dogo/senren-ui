@@ -30,6 +30,8 @@ bug fixes only.
 - Popover now keeps `aria-expanded` and `aria-controls` on the actual interactive
   trigger, including nested caller buttons, through open, close, Escape, and
   outside click. Text-only popup triggers support keyboard activation.
+  Anchors acting as buttons toggle on Space without scrolling, and on Enter
+  exactly once through native activation when `href` is present.
 - Collapsible now shows a chevron that changes with its open/closed state,
   including when initially open. Combobox's chevron follows the trigger's
   accessible expansion state. NativeSelect and Select rotate their custom
@@ -39,8 +41,11 @@ bug fixes only.
 ### Migrating popup triggers
 
 - Existing custom chevrons: mark the replacement with `data-senren-chevron`.
-  DropdownMenu and Popover suppress the generated glyph from server rendering
-  onward and keep the custom node's `data-state` (`open`/`closed`) synchronized.
+  Pass `indicator: false` to avoid a pre-JavaScript duplicate. DropdownMenu and
+  Popover render the generated glyph unless explicitly disabled, without parsing
+  caller HTML. During enhancement, the controllers remove the generated glyph
+  when a usable caller chevron exists and keep its `data-state` (`open`/`closed`)
+  synchronized. Inert `<template>`/`<noscript>` content is ignored.
   Keep state-dependent styling on that replacement. Remove an old static
   chevron if you want to use the new library default instead.
 - Icon-only/avatar layouts: pass `indicator: false` to suppress only the library
@@ -50,9 +55,12 @@ bug fixes only.
   actual button/link/role=button after enhancement. Expansion ARIA moves from
   the generic wrapper to that control. Plain-text triggers use the wrapper as
   their keyboard-operable role=button fallback.
-- Generated panel IDs are now short and stable across trigger markup changes.
-  Use distinct root `id:` values for equal text labels or icon-only triggers;
-  avoid selectors that depend on the old markup-derived panel ID.
+- Without root `id:`, generated panel IDs are unique per component instance
+  and memoized so each trigger references its own panel, including repeated
+  labels and icon-only triggers. Pass `id:` for stable IDs across Turbo morphs,
+  fragment caching, and snapshots; repeated cached fragments must pass distinct
+  IDs. Explicit IDs produce bounded deterministic panel IDs independent of
+  trigger markup. Avoid selectors that depend on old label-derived panel IDs.
 
 ### Refreshing installed components
 
