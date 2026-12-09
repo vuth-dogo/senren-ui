@@ -9,6 +9,13 @@ bug fixes only.
 
 ## [Unreleased]
 
+### Security
+
+- Update development and test Ruby dependencies to patched releases, including
+  Rails 8.1.4.1, Rack, Puma, HTML sanitizers, Nokogiri, Addressable, and
+  websocket-driver. Older Rails matrix lines retain documented upstream
+  vulnerabilities; host apps must update their own dependencies.
+
 ### Internal
 
 - Restore system-test cleanup on Chrome 158 by replacing Capybara 3.40.0's
