@@ -14,14 +14,16 @@ module Senren
     }.freeze
 
     # native_arrow: false → custom SVG chevron that rotates while the native
-    #                       picker is :open (appearance-none + peer SVG). The default.
+    #                       picker is :open, where selector(:open) is supported.
+    #                       Otherwise the platform draws its own arrow. The default.
     # native_arrow: true  → the browser's own arrow (appearance-auto), which
     #                       matches the OS but cannot be styled or animated.
     #
     # The browser owns native picker state, including accessibility semantics.
     # Focus can persist after dismissal, so it must not drive arrow rotation.
-    # Browsers without :open support retain a static arrow; do not invent
-    # aria-expanded from focus/click events. native_arrow: true opts into the
+    # Gate appearance-none and SVG visibility with supports-[selector(:open)]:
+    # (Tailwind v3.2+ / v4). Do not invent aria-expanded from focus/click events.
+    # native_arrow: true always opts into the
     # platform's own arrow, useful on mobile where the OS presents the picker.
     def initialize(name:, options:, selected: nil, id: nil, prompt: nil, native_arrow: false,
                    variant: :default, size: :md, class_name: nil, **html)
@@ -58,7 +60,11 @@ module Senren
     end
 
     def select_classes
-      appearance = native_arrow? ? 'appearance-auto' : 'peer appearance-none pr-9'
+      appearance = if native_arrow?
+                     'appearance-auto'
+                   else
+                     'peer appearance-auto supports-[selector(:open)]:appearance-none supports-[selector(:open)]:pr-9'
+                   end
       [
         'w-full cursor-pointer rounded-(--senren-radius) border bg-[hsl(var(--senren-background))] text-[hsl(var(--senren-foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-50',
         appearance,

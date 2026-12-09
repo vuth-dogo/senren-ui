@@ -6,6 +6,22 @@ Make every library-provided expansion indicator reflect the actual open state.
 Work only in this worktree; no browser, server, system tests, preview changes,
 push, PR, or other branch.
 
+## Review follow-up F1–F4 (2026-12-09)
+
+- F1: Gate custom NativeSelect/Select appearance and SVG visibility with
+  `supports-[selector(:open)]:`; unsupported browsers use the platform arrow.
+  Pin the class contract and verify both branches with a one-shot Tailwind compile.
+- F2: Require indicators explicitly for accordion, collapsible, combobox,
+  native_select, and select. Check both SSR states for Accordion/Collapsible,
+  including distinct ARIA values; prove missing icons/state/relationships fail
+  using in-memory mutations.
+- F3: Run the Bun controller tests beside controllers:check in bin/ci and
+  the JavaScript workflow; prove a failing assertion fails that gate.
+- F4: Add an Unreleased fix and exact `senren:add ... --force` refresh guidance,
+  including NativeSelect Ruby + ERB and the local-edit overwrite warning.
+- Run the requested browser-free checks, record results in history, and commit
+  on the existing branch if permitted. No unrelated changes.
+
 ## Scope and audit
 
 Reviewed all 64 component template/class pairs and controller actions, including
@@ -17,8 +33,8 @@ No details/summary or navigation_menu component exists in this revision.
 | accordion | button per section | Chevron SVG | Yes / unchanged | aria-expanded; controller and SSR open item |
 | collapsible | button | Static + | No / rotating chevron | aria-expanded; controller and SSR open: true/false |
 | combobox | button | Chevron SVG | Yes, duplicated icon state / derive directly from ARIA | aria-expanded plus legacy data-state |
-| native_select | select, custom-arrow mode (default) | Chevron SVG | Focus only (incorrect) / native :open | Browser-owned picker state; no author-managed ARIA |
-| select | delegates to native_select | Same chevron | Same fix inherited | Native :open |
+| native_select | select, custom-arrow mode (default) | Chevron SVG where supported, platform arrow otherwise | Focus only (incorrect) / native :open with supports gate | Browser-owned picker state; no author-managed ARIA |
+| select | delegates to native_select | Same arrow behavior | Same fix inherited | Native :open with platform fallback |
 | native_select / select, native_arrow: true | select | Browser-owned arrow | Platform-owned; preserve opt-in | Native picker; no library indicator |
 | dropdown_menu | div wrapping caller trigger | None supplied | Intentional caller content | aria-expanded and data-state updated on wrapper/control; root data-state |
 | popover | div wrapping caller trigger | None supplied | Intentional caller content | Controller writes aria-expanded on wrapper; openValue / hidden panel |
@@ -58,7 +74,9 @@ table, team_member_list, textarea, theme_toggle, typography.
 - Native selects cannot truthfully expose picker state through authored
   aria-expanded. Use Tailwind's arbitrary peer variant `peer-[:open]:rotate-180`
   tied to the actual select, not focus, click guesses, or new JavaScript.
-  Browser support for native :open remains a platform limit; do not fake ARIA.
+  Gate custom appearance/padding and SVG visibility with
+  `supports-[selector(:open)]:` (Tailwind v3.2+ / v4). Default to appearance-auto
+  and a hidden SVG so unsupported browsers use the platform arrow; do not fake ARIA.
 - Preserve action-only icon buttons and caller-owned triggers without adding
   library indicators. If a built-in indicator is added later, the property
   test must check its state binding.
@@ -82,7 +100,8 @@ table, team_member_list, textarea, theme_toggle, typography.
   initial open: true rendering and subsequent controller toggles.
 - Combobox rotation follows exactly the ARIA state maintained with its panel.
 - NativeSelect and Select custom arrows follow native picker :open, returning
-  when the picker closes even if the control retains focus.
+  when the picker closes even if the control retains focus. Browsers without
+  selector(:open) support use their own select arrow.
 
 ## Test strategy
 
@@ -103,7 +122,7 @@ table, team_member_list, textarea, theme_toggle, typography.
 - [x] Server-rendered open/closed Collapsible and controller toggles covered.
 - [x] Required checks recorded, history written, conventional commit attempted.
 
-## Results
+## Original implementation results (f21fde6)
 
 ### RED before implementation
 
@@ -159,7 +178,8 @@ controller needed a behavior change.
 
 - Native picker open state is browser-owned and cannot be server-rendered;
   tests assert the binding to native :open, not a fabricated ARIA state.
-  Older browsers without :open support keep a static custom arrow.
+  The F1 follow-up below replaces the static arrow on unsupported browsers
+  with the platform arrow.
 - Native-arrow opt-in and DatePicker's native calendar icon are platform-owned.
 - Browser/system/visual tests were deliberately not run, per task instruction.
 - Existing installed 0.3.0 copies do not change automatically; consumers need
@@ -169,3 +189,30 @@ controller needed a behavior change.
 - Local commit attempt blocked at staging: Git could not create
   `.git/worktrees/fix-toggle-indicators/index.lock` (`Operation not permitted`).
   Per task instructions, changes remain uncommitted; HEAD stays at the base SHA.
+
+## F1–F4 follow-up results
+
+- F1 class-contract RED: `7 runs, 87 assertions, 1 failures, 0 errors, 0 skips`;
+  missing `appearance-auto`. Final focused indicator tests: 9 runs,
+  193 assertions, no failures/errors/skips.
+- F2 in-memory DOM mutations: each required component lost its icon, state
+  source, or selector relationship in turn. All 15 probes failed as expected
+  (`15 runs, 346 assertions, 15 failures, 0 errors, 0 skips`). Both SSR states
+  also require bound icons and distinct ARIA. Exclusions in the audit still apply.
+- F3 scratch copies with deliberately broken Bun expectations: 0 pass, 3 fail;
+  the extracted bin/ci step and summary exited 1 (`CI failed: 1 of 1 steps`).
+  The workflow uses the same Bun command. No prohibited gates were executed.
+- F4 reviewed add command, install generator, and copier. Regression covers
+  all 11 Ruby/ERB/controller files: default skips local edits; force refreshes
+  them. In-memory always-force and never-force mutations each fail once.
+- Required gates passed: bin/test 271 runs / 2660 assertions; integration
+  108 runs / 562 assertions; RuboCop 180 files clean; ERB lint 68 files clean;
+  controllers:check 26 files clean; Bun 3 pass / 24 expectations; i18n 111 keys
+  current. HTML lint: 69 files clean. All Ruby suites had zero failures/errors/skips.
+- One-shot Tailwind v4.1.18 compile passed (58ms); six output checks verified
+  fallback appearance-auto/hidden, supported appearance-none/pr-9/block under
+  @supports selector(:open), and the :open peer rotation selector.
+- CHANGELOG now contains the consumer fix and exact refresh/overwrite guidance.
+  Detailed commands and RED evidence: history/2026-12-09-1101-toggle-indicator-review-fixes.md.
+- Follow-up staging also failed to create index.lock (`Operation not permitted`).
+  Per instructions, leave uncommitted on fix/toggle-indicators at f21fde6.

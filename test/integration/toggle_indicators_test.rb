@@ -53,6 +53,27 @@ class ToggleIndicatorsRenderingTest < ViewComponent::TestCase
     end
   end
 
+  def test_native_select_and_select_use_platform_arrow_unless_open_selector_is_supported
+    [Senren::NativeSelectComponent, Senren::SelectComponent].each do |klass|
+      render_inline(klass.new(name: 'status', options: [%w[one One]]))
+      select_classes = markup.at_css('select')['class'].split
+      icon_classes = markup.at_css('svg')['class'].split
+
+      assert_includes select_classes, 'appearance-auto', klass.name
+      assert_includes select_classes, 'supports-[selector(:open)]:appearance-none', klass.name
+      assert_includes select_classes, 'supports-[selector(:open)]:pr-9', klass.name
+      refute_includes select_classes, 'appearance-none', klass.name
+      refute_includes select_classes, 'pr-9', klass.name
+      assert_includes icon_classes, 'hidden', klass.name
+      assert_includes icon_classes, 'supports-[selector(:open)]:block', klass.name
+
+      render_inline(klass.new(name: 'status', options: [%w[one One]], native_arrow: true))
+      assert_includes markup.at_css('select')['class'].split, 'appearance-auto'
+      refute_includes markup.at_css('select')['class'], 'supports-'
+      assert_nil markup.at_css('svg')
+    end
+  end
+
   def test_sidebar_icon_button_keeps_its_server_rendered_expansion_state
     { compact: false, default: true }.each do |variant, expanded|
       render_inline(Senren::SidebarComponent.new(variant: variant))
