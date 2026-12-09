@@ -132,6 +132,16 @@ module Senren
       # Belt to the O_EXCL braces: an unguessable name means the attacker has
       # nothing to pre-place in the first place.
       def test_the_temp_name_is_unpredictable
+        original_singleton_methods = SecureRandom.singleton_class.instance_methods(false)
+        original_hex = SecureRandom.method(:hex)
+        # Fixed outputs avoid chance collisions and may legitimately contain PID digits.
+        random_values = %w[32467ed4be97528a8119f179 abcdef0123456789abcdef01]
+        requested_bytes = []
+        SecureRandom.define_singleton_method(:hex) do |bytes|
+          requested_bytes << bytes
+          random_values.fetch(requested_bytes.length - 1)
+        end
+
         names = Array.new(2) do
           captured = nil
           SafeWrite.atomically(@root.join('x.yml')) do |io|
@@ -141,11 +151,22 @@ module Senren
           captured
         end
 
+        assert_equal [12, 12], requested_bytes, 'each write must request 12 secure random bytes'
         refute_equal names[0], names[1], 'two writes must not reuse a temp name'
         # Only the suffix: Dir.mktmpdir puts the pid in the sandbox path itself.
-        suffix = File.basename(names[0]).delete_prefix('x.yml.')
+        names.zip(random_values).each do |name, random_value|
+          suffix = File.basename(name).delete_prefix('x.yml.')
 
-        refute_includes suffix, Process.pid.to_s, 'the pid must not be the temp name'
+          assert_match(/\A[0-9a-f]{24}\.tmp\z/, suffix)
+          assert_equal "#{random_value}.tmp", suffix, 'the secure random value must determine the temp name'
+        end
+      ensure
+        if original_singleton_methods.include?(:hex)
+          SecureRandom.define_singleton_method(:hex, original_hex)
+        else
+          SecureRandom.singleton_class.send(:remove_method, :hex)
+        end
+        assert_equal original_singleton_methods.sort, SecureRandom.singleton_class.instance_methods(false).sort
       end
 
       def test_mkdir_p_accepts_a_symlink_pointing_inside
