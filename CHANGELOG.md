@@ -32,6 +32,13 @@ registered controllers. **`--force` overwrites local edits** to those files;
 commit or back up your customizations first, review the diff, and reapply them
 as needed. Without `--force`, existing component files are skipped.
 
+### Internal
+
+- Restore system-test cleanup on Chrome 158 by replacing Capybara 3.40.0's
+  rejected wildcard-origin CDP call with browser-wide cookie cleanup and
+  origin-specific local-storage cleanup. Apply the workaround only to Capybara
+  3.40.0 and earlier; remove it when Capybara ships a fix.
+
 ## [0.4.2] — 2026-10-26
 
 ### Security
