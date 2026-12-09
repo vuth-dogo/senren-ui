@@ -76,8 +76,8 @@ unsupported upstream Rails advisories remain explicit compatibility limits.
 Completed: root audit clean, all requested non-browser checks pass, and all four
 matrix unit/integration legs pass on Ruby 3.4.13. See
 `history/2026-12-09-1316-dependency-cve-patches.md` for commands and results.
-The sandbox blocked Git staging at `.git/worktrees/deps-cve/index.lock`; changes
-remain uncommitted as authorized by the task's fallback rule.
+The sandbox blocked Git staging at `.git/worktrees/deps-cve/index.lock`; the lead
+reviewed the working tree and committed it (4683caf).
 
 ## Version changes by lockfile
 
@@ -260,4 +260,3 @@ releases, but no fixed 7.1 release. No advisory ignores were added.
 | activesupport | [CVE-2026-33170](https://github.com/rails/rails/security/advisories/GHSA-89vf-4333-qx8v) | 7.1 | Rails Active Support has a possible XSS vulnerability in SafeBuffer#% |
 | activesupport | [CVE-2026-33176](https://github.com/rails/rails/security/advisories/GHSA-2j26-frm8-cmj9) | 7.1 | Rails Active Support has a possible DoS vulnerability in its number helpers |
 | activesupport | [GHSA-8474-xrp6-wh69](https://github.com/rails/rails/security/advisories/GHSA-8474-xrp6-wh69) | 7.1, 7.2 | Possible DoS vulnerability in Active Support safe_constantize |
-
