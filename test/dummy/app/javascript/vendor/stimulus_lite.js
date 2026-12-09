@@ -152,6 +152,7 @@ export class Application {
       if (element.__senrenControllers?.[identifier]) return
 
       const instance = new ControllerClass({ application: this, element, identifier })
+      instance.initialize?.()
       element.__senrenControllers ||= {}
       element.__senrenControllers[identifier] = instance
       this.instances.push(instance)

@@ -163,7 +163,7 @@ module Senren
         base = File.basename(relative)
         if component_source_path?(comp, relative)
           File.join(Senren::Rails.templates_root, 'components', comp.name, base)
-        elsif controller_source_path?(comp, relative)
+        elsif controller_source_path?(comp, relative) || Registry.popup_helper?(comp.name, relative)
           File.join(Senren::Rails.templates_root, 'controllers', base)
         else
           raise "ComponentCopier: do not know how to map #{relative.inspect}"

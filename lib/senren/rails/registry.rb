@@ -20,6 +20,10 @@ module Senren
 
       attr_reader :components, :groups, :recipes
 
+      def self.popup_helper?(name, path)
+        %w[dropdown_menu popover].include?(name) && path == 'app/javascript/controllers/senren/popup_controller.js'
+      end
+
       def self.load!(
         components_path: Senren::Rails.registry_path,
         groups_path:     Senren::Rails.groups_path,
@@ -87,7 +91,7 @@ module Senren
       def validate!
         errors = []
 
-        validate_components(errors)
+        @components.each { |name, comp| validate_component(name, comp, errors) }
         validate_recipes(errors)
 
         raise "Registry validation failed:\n - #{errors.join("\n - ")}" if errors.any?
@@ -96,12 +100,6 @@ module Senren
       end
 
       private
-
-      def validate_components(errors)
-        @components.each do |name, comp|
-          validate_component(name, comp, errors)
-        end
-      end
 
       def validate_component(name, comp, errors)
         validate_component_name(name, errors)
@@ -188,6 +186,8 @@ module Senren
       end
 
       def allowed_component_file?(name, path)
+        return true if self.class.popup_helper?(name, path)
+
         [
           "app/components/senren/#{name}_component.rb",
           "app/components/senren/#{name}_component.html.erb",

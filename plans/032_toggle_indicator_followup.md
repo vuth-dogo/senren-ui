@@ -1,4 +1,4 @@
-# Plan 032 — Complete open and closed indicators (U3 / U3b / U3c / U3d / U3e)
+# Plan 032 — Complete open and closed indicators (U3 / U3b / U3c / U3d / U3e / U3f)
 
 ## Purpose
 
@@ -315,3 +315,45 @@ uncommitted on the original branch at `a6cac13`. Exact evidence and limits:
   focus call, so no equivalent ordering issue or controller change is needed.
 - [x] All five requested checks pass; Bun GREEN 57 pass / 391 expectations.
   Exact results and limitations: [U3e history](../history/2026-12-09-1704-toggle-indicator-u3e.md).
+
+## Round U3f — Bun 1.2.22 and payload budgets (base d1b7e41)
+
+The user authorizes this repair inline on the existing branch; budgets and
+behavior must remain unchanged. No system tests or browser tools may run.
+
+- [x] Replace the test harness's source-sized data URLs with transformed files
+  in a unique `os.tmpdir()` directory, cleaned after the suite. Verify the
+  existing 57 tests on locally downloaded Bun 1.2.22 (no global changes).
+- [x] Reduce duplicated popup controller logic and verbose shipped comments.
+  If a shared module is needed, ship it with either independently installed
+  popup and prove install/refresh behavior in `test/component_copier_test.rb`.
+  Keep pending keyboard focus, ARIA, lifecycle, custom icons, and inert handling.
+- [x] Trim redundant popup component comments/markup without changing rendered
+  controls or template APIs. `bin/performance` must pass its existing budgets:
+  controllers 56500B / gzip 14000B, components 150000B.
+- [x] Run all user-listed non-system gates plus dependency audits from `bin/ci`;
+  record exact results and payload output in a dated history file, review the
+  diff, and commit with the supplied footer if Git permissions allow.
+
+
+U3f verification: Bun 1.2.22 reproduces the original NameTooLong failures
+(2 pass / 55 fail on this Mac), then passes all unchanged 57 tests / 391
+expectations with the temp-file loader. Source copies are cleaned after both
+Bun versions. Shared `popup_controller.js` ships with either popup, uses the
+host importmap pin, and respects force/no-client. Components change comments
+only. Existing budgets pass: controllers 56497B, gzip 13483B; components
+149910B. All requested gates and both dependency audits pass.
+
+One read-only review found production importmap and dummy initialization
+issues in the extraction. Both have observed RED→GREEN regressions: use the
+pinned bare helper import (rewrite it only in standalone test copies), add its
+dummy importmap alias, and invoke dummy `initialize()` before value callbacks.
+The original 57 tests remain intact; a separate browser-free lifecycle test
+passes on Bun 1.2.22. No second reviewer was dispatched.
+
+Exact results, intermediate failures, rulings, and limits:
+[U3f history](../history/2026-12-09-1730-toggle-indicator-u3f.md).
+
+U3f commit outcome: staging exited 128 because the sandbox denied creation of
+this worktree's `index.lock`. No commit was attempted; changes remain
+uncommitted at `d1b7e41` on the requested branch, per the user's fallback.

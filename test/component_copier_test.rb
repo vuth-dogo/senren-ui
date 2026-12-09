@@ -29,6 +29,34 @@ module Senren
         refute @paths.installed_components.exist?
       end
 
+      %w[dropdown_menu popover].each do |name|
+        define_method("test_#{name}_without_client_omits_both_popup_modules") do
+          copier = ComponentCopier.new(registry: Registry.load!, paths: @paths, stdout: @stdout)
+          copier.install([name], client_override: false)
+
+          refute_path_exists @paths.stimulus_dir.join("#{name}_controller.js")
+          refute_path_exists @paths.stimulus_dir.join('popup_controller.js')
+        end
+
+        define_method("test_#{name}_installs_and_refreshes_its_shared_popup_module") do
+          copier = ComponentCopier.new(registry: Registry.load!, paths: @paths, stdout: @stdout)
+          copier.install([name])
+          helper = @paths.stimulus_dir.join('popup_controller.js')
+
+          assert_path_exists helper
+          source = File.read(File.expand_path('../templates/controllers/popup_controller.js', __dir__))
+          assert_equal source, helper.read
+          assert_includes @paths.stimulus_dir.join("#{name}_controller.js").read,
+                          '"controllers/senren/popup_controller"'
+
+          helper.write('// local customization')
+          copier.install([name])
+          assert_equal '// local customization', helper.read
+          copier.install([name], force: true)
+          assert_equal source, helper.read
+        end
+      end
+
       def test_indicator_refresh_preserves_local_edits_unless_forced_and_recopies_all_files
         names = %w[collapsible combobox native_select select]
         registry = Registry.load!
