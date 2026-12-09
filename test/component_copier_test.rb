@@ -29,6 +29,28 @@ module Senren
         refute @paths.installed_components.exist?
       end
 
+      def test_indicator_refresh_preserves_local_edits_unless_forced_and_recopies_all_files
+        names = %w[collapsible combobox native_select select]
+        registry = Registry.load!
+        copier = ComponentCopier.new(registry: registry, paths: @paths, stdout: @stdout)
+        copier.install(names)
+        originals = names.flat_map { |name| registry.fetch(name).files }.uniq.to_h do |relative|
+          path = File.join(@root, relative)
+          [path, File.read(path)]
+        end
+        originals.each_key { |path| File.write(path, '# local customization') }
+
+        copier.install(names)
+        originals.each_key do |path|
+          assert_equal '# local customization', File.read(path), "must skip existing file: #{path}"
+        end
+
+        copier.install(names, force: true)
+        originals.each do |path, source|
+          assert_equal source, File.read(path), "--force must refresh: #{path}"
+        end
+      end
+
       def test_install_migrates_existing_base_component_for_url_helpers
         @paths.ensure_dirs!
         File.write(@paths.base_component_path, <<~RUBY)

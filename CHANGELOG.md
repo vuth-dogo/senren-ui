@@ -16,6 +16,29 @@ bug fixes only.
   websocket-driver. Older Rails matrix lines retain documented upstream
   vulnerabilities; host apps must update their own dependencies.
 
+### Fixed
+
+- Collapsible now shows a chevron that changes with its open/closed state,
+  including when initially open. Combobox's chevron follows the trigger's
+  accessible expansion state. NativeSelect and Select rotate their custom
+  chevron with the native picker's `:open` state; browsers without support use
+  the platform's own select arrow. `native_arrow: true` keeps its existing behavior.
+
+### Refreshing installed components
+
+Updating the gem alone does not update copies in your application. After
+updating to a version containing this fix, run this from the host Rails app:
+
+```bash
+bin/rails senren:add collapsible combobox native_select select --force
+```
+
+This re-copies the Ruby and ERB component files (including **both**
+`native_select_component.rb` and `native_select_component.html.erb`) and the
+registered controllers. **`--force` overwrites local edits** to those files;
+commit or back up your customizations first, review the diff, and reapply them
+as needed. Without `--force`, existing component files are skipped.
+
 ### Internal
 
 - Restore system-test cleanup on Chrome 158 by replacing Capybara 3.40.0's
