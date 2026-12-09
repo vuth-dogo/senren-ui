@@ -18,11 +18,51 @@ bug fixes only.
 
 ### Fixed
 
+- **Default visual behavior change:** DropdownMenu and Popover include a
+  chevron that follows the trigger's open/closed state by default. Existing
+  `with_trigger` content remains supported. During enhancement, Stimulus moves
+  the generated chevron inside the same caller-provided button and binds it to
+  that button's `aria-expanded`; in initial server HTML it sits alongside the
+  caller's button in the trigger wrapper.
+- Sidebar's control now shows panel-collapse when expanded and panel-expand
+  when compact, reflecting its persistent navigation rail. CSS swaps the two
+  decorative glyphs using the button's existing `aria-expanded`.
+- Popover now keeps `aria-expanded` and `aria-controls` on the actual interactive
+  trigger, including nested caller buttons, through open, close, Escape, and
+  outside click. Text-only popup triggers support keyboard activation.
+  Anchors acting as buttons toggle on Space without scrolling, and on Enter
+  exactly once through native activation when `href` is present.
 - Collapsible now shows a chevron that changes with its open/closed state,
   including when initially open. Combobox's chevron follows the trigger's
   accessible expansion state. NativeSelect and Select rotate their custom
   chevron with the native picker's `:open` state; browsers without support use
   the platform's own select arrow. `native_arrow: true` keeps its existing behavior.
+
+### Migrating popup triggers
+
+- Existing custom chevrons: mark the replacement with `data-senren-chevron`.
+  Pass `indicator: false` to avoid a pre-JavaScript duplicate. DropdownMenu and
+  Popover render the generated glyph unless explicitly disabled, without parsing
+  caller HTML. During enhancement, the controllers remove the generated glyph
+  when a usable caller chevron exists and keep its `data-state` (`open`/`closed`)
+  synchronized. Inert `<template>`/`<noscript>` content is ignored.
+  Keep state-dependent styling on that replacement. Remove an old static
+  chevron if you want to use the new library default instead.
+- Icon-only/avatar layouts: pass `indicator: false` to suppress only the library
+  glyph. ARIA relationships and keyboard interaction remain active; this option
+  does not add changing state feedback to a caller's static icon.
+- Selectors targeting the wrapper's `aria-expanded`: update them to target the
+  actual button/link/role=button after enhancement. Expansion ARIA moves from
+  the generic wrapper to that control. Plain-text triggers use the wrapper as
+  their keyboard-operable role=button fallback.
+- DropdownMenu and Popover panel IDs are deterministic: without root `id:`,
+  a short digest of the raw trigger string identifies the panel (no HTML
+  parsing); explicit `id:` alone takes precedence. Identical inputs produce
+  identical IDs by design. Repeated instances, such as one Actions menu per
+  table row or repeated icon-only triggers, must pass distinct `id:` values,
+  including cached fragments. This follows [Plan 023, decisions 1–3](plans/023_deterministic_ids_and_value_driven_state.md).
+  IDs stay short even for long trigger markup or root IDs. Avoid selectors
+  that depend on earlier panel-ID formats.
 
 ### Refreshing installed components
 
@@ -30,7 +70,7 @@ Updating the gem alone does not update copies in your application. After
 updating to a version containing this fix, run this from the host Rails app:
 
 ```bash
-bin/rails senren:add collapsible combobox native_select select --force
+bin/rails senren:add accordion collapsible combobox native_select select dropdown_menu popover sidebar --force
 ```
 
 This re-copies the Ruby and ERB component files (including **both**
@@ -41,6 +81,17 @@ as needed. Without `--force`, existing component files are skipped.
 
 ### Internal
 
+- Keep DropdownMenu and Popover controllers self-contained; revert U3f's
+  shared popup module and its installer/importmap changes. For PR #51 and
+  Plan 032's open/closed-indicator rule, user decision D-U3-BUDGET
+  (2026-12-09, "Raise budgets, no sharing") raises aggregate controller source
+  from 56,500B to 62,500B, compressed source from 14,000B to 14,250B, and
+  component source from 150,000B to 154,000B. Measurements are 62,007B,
+  14,173B, and 153,236B; per-file limits stay unchanged.
+- Keep the temporary-file controller test loader for Bun 1.2.22. The dummy
+  Stimulus implementation now calls `initialize()` before initial value
+  callbacks and `connect()`, as the independent popup controllers require
+  for their bound document listeners and pending keyboard focus.
 - Restore system-test cleanup on Chrome 158 by replacing Capybara 3.40.0's
   rejected wildcard-origin CDP call with browser-wide cookie cleanup and
   origin-specific local-storage cleanup. Apply the workaround only to Capybara

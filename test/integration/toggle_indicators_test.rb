@@ -74,10 +74,31 @@ class ToggleIndicatorsRenderingTest < ViewComponent::TestCase
     end
   end
 
-  def test_sidebar_icon_button_keeps_its_server_rendered_expansion_state
+  def test_sidebar_icon_button_swaps_distinct_glyphs_in_both_server_rendered_states
     { compact: false, default: true }.each do |variant, expanded|
       render_inline(Senren::SidebarComponent.new(variant: variant))
-      assert_equal expanded.to_s, markup.at_css('button')['aria-expanded']
+      trigger = markup.at_css('button')
+      assert_equal expanded.to_s, trigger['aria-expanded']
+      assert_includes trigger['class'].split, 'group', 'Sidebar toggle needs an ARIA state group (R-B2)'
+      icons = trigger.css('svg[aria-hidden="true"]')
+      assert_equal 2, icons.size, 'Sidebar needs distinct collapsed/expanded glyphs (R-B2)'
+      collapsed, opened = icons
+      icons.each { |icon| refute_nil icon.at_css('rect'), 'Sidebar glyph must depict a panel' }
+      assert_equal(%w[panel-expand panel-collapse], icons.map { |icon| icon['data-senren-indicator'] })
+      assert_equal 'm14 9 3 3-3 3', collapsed.at_css('path:last-child')['d']
+      assert_equal 'm17 9-3 3 3 3', opened.at_css('path:last-child')['d']
+      visible = icons.reject do |icon|
+        classes = icon['class'].split
+        expanded ? classes.include?('group-aria-expanded:hidden') : classes.include?('hidden')
+      end
+      assert_equal [expanded ? opened : collapsed], visible, 'exactly one glyph is visible in each SSR state'
+      assert_includes collapsed['class'].split, 'group-aria-expanded:hidden'
+      assert_includes opened['class'].split, 'hidden'
+      assert_includes opened['class'].split, 'group-aria-expanded:block'
+      refute_equal(
+        collapsed.css('path').map { |path| path['d'] },
+        opened.css('path').map { |path| path['d'] }
+      )
     end
   end
 
