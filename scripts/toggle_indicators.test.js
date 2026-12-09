@@ -9,15 +9,13 @@ import { pathToFileURL } from "node:url"
 // replace only Stimulus's base class and use DOM doubles: real action wiring,
 // MutationObserver timing and CSS rendering are not verified here. The
 // deferred mode models asynchronous value callbacks and hidden-panel focus.
-// Keep relative module imports intact and avoid Bun 1.2.22's data-URL path limit.
+// Use temporary files to avoid Bun 1.2.22's data-URL path limit.
 const controllerDir = new URL("../templates/controllers/", import.meta.url)
 const standaloneDir = mkdtempSync(join(tmpdir(), "senren-controllers-"))
 afterAll(() => rmSync(standaloneDir, { recursive: true, force: true }))
 for (const file of readdirSync(controllerDir).filter((file) => file.endsWith(".js"))) {
   const source = readFileSync(new URL(file, controllerDir), "utf8")
-  const standalone = source
-    .replace('import { Controller } from "@hotwired/stimulus"', "class Controller {}")
-    .replace('from "controllers/senren/popup_controller"', 'from "./popup_controller.js"')
+  const standalone = source.replace('import { Controller } from "@hotwired/stimulus"', "class Controller {}")
   writeFileSync(join(standaloneDir, file), standalone)
 }
 

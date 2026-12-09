@@ -10,7 +10,10 @@ module Senren
     VARIANTS = { default: '' }.freeze
     SIZES    = { md: '' }.freeze
 
-    # Opt out for icon-only triggers or caller chevrons to avoid a pre-JS duplicate.
+    # Set indicator: false for icon-only triggers or caller chevrons to avoid
+    # a pre-JS duplicate. Caller HTML stays opaque: no runtime HTML parsing.
+    # Stimulus moves the generated glyph into the control, or removes it when
+    # the live trigger already contains a caller [data-senren-chevron].
     def initialize(indicator: true, **html)
       super(**html)
       @indicator = indicator
@@ -20,7 +23,10 @@ module Senren
       @indicator
     end
 
-    # Plan 023: identical inputs share IDs; repeated instances need distinct id: values.
+    # Derive a bounded panel ID from the raw trigger string, without parsing
+    # HTML. Explicit root id: alone takes precedence. Identical inputs produce
+    # identical IDs by design (plans/023, decisions 1-3); repeated instances
+    # (e.g. an Actions menu per table row) must pass distinct id: values.
     def panel_id
       @panel_id ||= begin
         root_id = html_attrs[:id].presence || html_attrs['id'].presence

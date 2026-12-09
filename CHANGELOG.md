@@ -81,6 +81,17 @@ as needed. Without `--force`, existing component files are skipped.
 
 ### Internal
 
+- Keep DropdownMenu and Popover controllers self-contained; revert U3f's
+  shared popup module and its installer/importmap changes. For PR #51 and
+  Plan 032's open/closed-indicator rule, user decision D-U3-BUDGET
+  (2026-12-09, "Raise budgets, no sharing") raises aggregate controller source
+  from 56,500B to 62,500B, compressed source from 14,000B to 14,250B, and
+  component source from 150,000B to 154,000B. Measurements are 62,007B,
+  14,173B, and 153,236B; per-file limits stay unchanged.
+- Keep the temporary-file controller test loader for Bun 1.2.22. The dummy
+  Stimulus implementation now calls `initialize()` before initial value
+  callbacks and `connect()`, as the independent popup controllers require
+  for their bound document listeners and pending keyboard focus.
 - Restore system-test cleanup on Chrome 158 by replacing Capybara 3.40.0's
   rejected wildcard-origin CDP call with browser-wide cookie cleanup and
   origin-specific local-storage cleanup. Apply the workaround only to Capybara

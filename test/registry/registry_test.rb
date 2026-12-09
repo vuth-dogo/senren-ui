@@ -92,21 +92,6 @@ module Senren
         assert_includes error.message, 'button: invalid file path "app/components/senren/../unsafe.rb"'
       end
 
-      def test_shared_popup_module_allowlist_does_not_allow_other_components_or_paths
-        [
-          ['button', 'app/javascript/controllers/senren/popup_controller.js'],
-          ['popover', 'app/javascript/controllers/senren/../popup_controller.js'],
-          ['dropdown_menu', 'app/javascript/controllers/senren/other_controller.js']
-        ].each do |name, path|
-          data = component_data(name)
-          registry = registry_with(name => data.merge('files' => data.fetch('files') + [path]))
-
-          error = assert_raises(RuntimeError) { registry.validate! }
-
-          assert_includes error.message, "#{name}: invalid file path #{path.inspect}"
-        end
-      end
-
       # The per-component file allowlist is built from the component name, so
       # an unconstrained name would validate a traversal path against itself.
       def test_validation_rejects_component_names_that_are_not_plain_identifiers

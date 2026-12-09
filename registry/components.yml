@@ -389,7 +389,6 @@ components:
       - app/components/senren/dropdown_menu_component.rb
       - app/components/senren/dropdown_menu_component.html.erb
       - app/javascript/controllers/senren/dropdown_menu_controller.js
-      - app/javascript/controllers/senren/popup_controller.js
     depends_on: [button]
     pairs_with: [button, table, top_nav]
     variants: [default]
@@ -409,7 +408,6 @@ components:
       - app/components/senren/popover_component.rb
       - app/components/senren/popover_component.html.erb
       - app/javascript/controllers/senren/popover_controller.js
-      - app/javascript/controllers/senren/popup_controller.js
     depends_on: [button]
     pairs_with: [button, form]
     variants: [default]

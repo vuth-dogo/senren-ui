@@ -1,4 +1,4 @@
-# Plan 032 — Complete open and closed indicators (U3 / U3b / U3c / U3d / U3e / U3f)
+# Plan 032 — Complete open and closed indicators (U3 / U3b / U3c / U3d / U3e / U3f / U3g)
 
 ## Purpose
 
@@ -316,7 +316,7 @@ uncommitted on the original branch at `a6cac13`. Exact evidence and limits:
 - [x] All five requested checks pass; Bun GREEN 57 pass / 391 expectations.
   Exact results and limitations: [U3e history](../history/2026-12-09-1704-toggle-indicator-u3e.md).
 
-## Round U3f — Bun 1.2.22 and payload budgets (base d1b7e41)
+## Round U3f — Bun 1.2.22 and payload budgets (historical; superseded by U3g)
 
 The user authorizes this repair inline on the existing branch; budgets and
 behavior must remain unchanged. No system tests or browser tools may run.
@@ -357,3 +357,53 @@ Exact results, intermediate failures, rulings, and limits:
 U3f commit outcome: staging exited 128 because the sandbox denied creation of
 this worktree's `index.lock`. No commit was attempted; changes remain
 uncommitted at `d1b7e41` on the requested branch, per the user's fallback.
+
+## Round U3g — D-U3-BUDGET: raise budgets, no sharing (base 8b41e87)
+
+User decision D-U3-BUDGET on 2026-12-09 supersedes U3f's unchanged-budget
+constraint: "Raise budgets, no sharing". PR #51 completes the user's rule
+that every dropdown or collapse has different open/closed indicators.
+The debate input was read:
+`/private/tmp/claude-501/s/197928407069/scratchpad/codex/selfreview/debate-U3f.md`.
+
+- [x] Restore DropdownMenu and Popover controllers and component source,
+  including useful comments, byte-for-byte from `d1b7e41`. Remove the shared
+  popup module and restore registry, copier, shared-helper tests, and dummy
+  importmap changes. `lib/senren/rails` and `registry/components.yml` must have
+  an empty diff against `d1b7e41`; `validate_components` inlining is reverted.
+- [x] Keep the unique temporary-file loader and cleanup for Bun 1.2.22;
+  remove its obsolete shared-import rewrite. Existing U3–U3e test bodies and
+  assertions remain unchanged.
+- [x] Keep `scripts/stimulus_lite.test.js` and the dummy `initialize()` call:
+  independent controllers also bind document listeners in `initialize()`;
+  DropdownMenu initializes pending keyboard focus there. Those fields must
+  exist before the initial value callback, without requiring a superclass.
+  The separate test verifies initialize → initial value callback → connect
+  and one initialization per instance.
+- [x] Measure restored source: controllers 62007B / compressed 14173B;
+  components 153236B. Raise only exceeded aggregate limits in
+  `config/performance_budgets.yml`: controllers 56500 → 62500 (next 500B),
+  compressed 14000 → 14250 (next 250B), components 150000 → 154000 (next
+  1000B). Reserves are 493B, 77B and 764B; per-file limits are unchanged.
+  The checker's historical "gzip" label measures `Zlib::Deflate` output.
+- [x] Run every requested non-system gate on the final source, both Bun
+  versions and the separate dummy lifecycle test; record exact results and
+  full performance output in the U3g history. No browser, GUI, dev server,
+  Chrome profile, `.env*` reads, push, PR or branch creation.
+- [x] Review final diff and commit with the supplied co-author footer if Git
+  permits; otherwise leave uncommitted on the original branch.
+
+U3g verification: unit 280 runs / 2691 assertions; integration 139 / 888;
+RuboCop 183 files; ERB 68 files; HTML 69 files; controllers 26 files;
+controller tests 57 / 391 expectations on Bun 1.4.4 and 1.2.22; dummy lifecycle
+1 / 2 on each; i18n 111 keys. All five performance checks and both dependency
+audits pass, including a refreshed Ruby advisory database. Restored source and
+shared-helper test files match `d1b7e41`; original controller test bodies are
+unchanged. Exact commands, full performance output and operational notes:
+[U3g history](../history/2026-12-09-1845-toggle-indicator-u3g.md).
+
+U3g commit outcome: final staging exited 128 because the sandbox denied
+`.git/worktrees/toggle-followup/index.lock`. No commit was attempted after
+that failure; all U3g changes remain uncommitted on the requested branch at
+`8b41e87`, following the user's fallback. Intended footer:
+`Co-Authored-By: Codex (gpt-6.1-sol) <noreply@openai.com>`.
