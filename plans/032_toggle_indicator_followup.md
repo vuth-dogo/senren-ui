@@ -1,4 +1,4 @@
-# Plan 032 — Complete open and closed indicators (U3 / U3b / U3c / U3d)
+# Plan 032 — Complete open and closed indicators (U3 / U3b / U3c / U3d / U3e)
 
 ## Purpose
 
@@ -302,3 +302,16 @@ is empty, `git diff --check` passes, and the final read-only review found no
 issues. Staging was sandbox-denied creating `index.lock`; changes remain
 uncommitted on the original branch at `a6cac13`. Exact evidence and limits:
 [U3d history](../history/2026-12-09-1655-toggle-indicator-u3d.md).
+
+## Round U3e — keyboard menu focus after visibility (base 9ab7e36)
+
+- [x] Reproduce R4 with deferred value callbacks and focusable menu items:
+  RED 47 pass / 10 fail; focus remains on the trigger after keyboard opening.
+- [x] Apply pending first/last-item focus in `openValueChanged` after revealing
+  the menu; focus directly when already open and visible. Enter, Space and
+  ArrowDown select the first item; ArrowUp selects the last.
+- [x] Preserve mouse focus behavior, clear canceled keyboard intent, and cover
+  repeated keys before the callback. Check Popover: it has no first-element
+  focus call, so no equivalent ordering issue or controller change is needed.
+- [x] All five requested checks pass; Bun GREEN 57 pass / 391 expectations.
+  Exact results and limitations: [U3e history](../history/2026-12-09-1704-toggle-indicator-u3e.md).

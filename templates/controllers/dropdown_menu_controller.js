@@ -11,6 +11,7 @@ export default class extends Controller {
   static values = { open: Boolean }
 
   initialize() {
+    this._pendingFocusIndex = null
     this._onDocClick = this._onDocClick.bind(this)
     this._onKey = this._onKey.bind(this)
   }
@@ -22,23 +23,33 @@ export default class extends Controller {
   }
 
   disconnect() {
+    this._pendingFocusIndex = null
     this._stopListening()
   }
 
   toggle(event) {
     event?.preventDefault()
+    this._pendingFocusIndex = null
     this.openValue = !this.openValue
   }
 
   close() {
+    this._pendingFocusIndex = null
     this.openValue = false
   }
 
   onTriggerKey(event) {
-    if (["Enter", " ", "ArrowDown"].includes(event.key)) {
+    if (["Enter", " ", "ArrowDown", "ArrowUp"].includes(event.key)) {
       event.preventDefault()
+      const index = event.key === "ArrowUp" ? this._items().length - 1 : 0
+      if (this.openValue && !this.menuTarget.hidden) {
+        this._focusItem(index)
+        return
+      }
+      // Stimulus delivers value callbacks asynchronously. Hidden items cannot
+      // receive focus; keep the intent until openValueChanged reveals them.
+      this._pendingFocusIndex = index
       this.openValue = true
-      this._focusItem(0)
     }
   }
 
@@ -62,11 +73,17 @@ export default class extends Controller {
     }
 
     if (isOpen) {
+      if (this._pendingFocusIndex !== null) {
+        const index = this._pendingFocusIndex
+        this._pendingFocusIndex = null
+        this._focusItem(index)
+      }
       this._startListening()
       this.dispatch("opened")
       return
     }
 
+    this._pendingFocusIndex = null
     this._stopListening()
   }
 

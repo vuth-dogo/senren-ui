@@ -3,7 +3,8 @@ import { afterEach, describe, expect, test } from "bun:test"
 // D5 limitation: @hotwired/stimulus, happy-dom and linkedom are unavailable
 // in the installed packages. No dependencies added. These method-level tests
 // replace only Stimulus's base class and use DOM doubles: real action wiring,
-// MutationObserver timing and CSS rendering are not verified here.
+// MutationObserver timing and CSS rendering are not verified here. The
+// deferred mode models asynchronous value callbacks and hidden-panel focus.
 async function controller(name) {
   const source = await Bun.file(new URL(`../templates/controllers/${name}_controller.js`, import.meta.url)).text()
   const standalone = source.replace('import { Controller } from "@hotwired/stimulus"', "class Controller {}")
@@ -38,7 +39,7 @@ const originalDocument = globalThis.document
 afterEach(() => { globalThis.document = originalDocument })
 
 async function popup(name, {
-  nested = true, indicator = true, controls, initiallyOpen = false, href,
+  nested = true, indicator = true, controls, initiallyOpen = false, href, deferred = false, itemCount = 0,
   controlTag = "button", tabindex, classes = [], legacy = false, customChevron = false, callerIcon = false, customOutside = false, inertChevron,
 } = {}) {
   const listeners = new Map()
@@ -63,6 +64,10 @@ async function popup(name, {
   if (icon) icon.remove = () => { icon.parentNode = null; instance.hasIndicatorTarget = false }
 
   const panel = { id: `${name}-panel`, hidden: true, querySelectorAll: () => [] }
+  const items = Array.from({ length: itemCount }, () => ({
+    focus() { if (!panel.hidden) document.activeElement = this },
+  }))
+  panel.querySelectorAll = (selector) => selector === '[role="menuitem"]' ? items : []
   for (const node of new Set([wrapper, button])) {
     node.classList = classList(node === button ? classes : [])
     node.removeAttribute = (key) => node.setAttribute(key, undefined)
@@ -82,7 +87,7 @@ async function popup(name, {
     }
     node.appendChild = (child) => { child.parentNode = node }
     node.contains = (child) => child === node || Boolean(descendants(node, child))
-    node.focus = () => {}
+    node.focus = () => { document.activeElement = node }
   }
   if (nested && controlTag !== "button") button.setAttribute("role", "button")
   if (href !== undefined) button.setAttribute("href", href)
@@ -101,16 +106,92 @@ async function popup(name, {
   const events = []
   instance.dispatch = (event) => events.push(event)
   let open = initiallyOpen
+  let callbackQueued = false
   Object.defineProperty(instance, "openValue", {
     get: () => open,
-    set(value) { open = value; instance.openValueChanged(value) },
+    set(value) {
+      if (value === open) return
+      open = value
+      if (!deferred) instance.openValueChanged(value)
+      else if (!callbackQueued) {
+        callbackQueued = true
+        queueMicrotask(() => {
+          callbackQueued = false
+          instance.openValueChanged(open)
+        })
+      }
+    },
   })
   // Match Stimulus: initialize, initial value callback, then connect.
   instance.initialize?.()
   instance.openValueChanged(open)
   instance.connect?.()
-  return { instance, wrapper, button, icon, panel, listeners, events, custom, decoration, inert }
+  return { instance, wrapper, button, icon, panel, listeners, events, custom, decoration, inert, items }
 }
+
+describe("dropdown keyboard focus with deferred value callbacks", () => {
+  for (const nested of [true, false]) {
+    for (const [key, index] of [["Enter", 0], [" ", 0], ["ArrowDown", 0], ["ArrowUp", 2]]) {
+      test(`${nested ? "button" : "text"} trigger ${JSON.stringify(key)} focuses item ${index} after revealing the menu`, async () => {
+        const { instance, button, panel, items } = await popup("dropdown_menu", { nested, deferred: true, itemCount: 3 })
+        button.focus()
+        let prevented = false
+        instance.onTriggerKey({ key, preventDefault() { prevented = true } })
+        expect(prevented).toBe(true)
+        expect(panel.hidden).toBe(true)
+        expect(document.activeElement).toBe(button)
+        await Promise.resolve()
+        expect(panel.hidden).toBe(false)
+        expect(document.activeElement).toBe(items[index])
+      })
+    }
+  }
+
+  for (const [key, index] of [["Enter", 0], [" ", 0], ["ArrowDown", 0], ["ArrowUp", 2]]) {
+    test(`already-open menu ${JSON.stringify(key)} focuses item ${index} without another callback`, async () => {
+      const { instance, button, items, events } = await popup("dropdown_menu", { initiallyOpen: true, deferred: true, itemCount: 3 })
+      button.focus()
+      instance.onTriggerKey({ key, preventDefault() {} })
+      expect(document.activeElement).toBe(items[index])
+      await Promise.resolve()
+      expect(document.activeElement).toBe(items[index])
+      expect(events).toEqual(["opened"])
+    })
+  }
+
+  test("a second key before the callback keeps its focus intent until the menu is visible", async () => {
+    const { instance, button, items } = await popup("dropdown_menu", { deferred: true, itemCount: 3 })
+    button.focus()
+    instance.onTriggerKey({ key: "ArrowDown", preventDefault() {} })
+    instance.onTriggerKey({ key: "ArrowUp", preventDefault() {} })
+    await Promise.resolve()
+    expect(document.activeElement).toBe(items[2])
+  })
+
+  for (const close of ["close", "toggle"]) {
+    test(`${close} cancels pending keyboard focus before a subsequent mouse open`, async () => {
+      const { instance, button, panel } = await popup("dropdown_menu", { deferred: true, itemCount: 3 })
+      button.focus()
+      instance.onTriggerKey({ key: "Enter", preventDefault() {} })
+      instance[close]()
+      instance.toggle()
+      await Promise.resolve()
+      expect(panel.hidden).toBe(false)
+      expect(document.activeElement).toBe(button)
+    })
+  }
+
+  for (const name of ["dropdown_menu", "popover"]) {
+    test(`${name} mouse opening preserves trigger focus`, async () => {
+      const { instance, button, panel } = await popup(name, { deferred: true, itemCount: 3 })
+      button.focus()
+      instance.toggle({ preventDefault() {} })
+      await Promise.resolve()
+      expect(panel.hidden).toBe(false)
+      expect(document.activeElement).toBe(button)
+    })
+  }
+})
 
 describe("popup indicators and interactive trigger ARIA", () => {
   for (const name of ["popover", "dropdown_menu"]) {
