@@ -15,6 +15,40 @@ class ToggleIndicatorsPropertyTest < ApplicationIntegrationTestCase
   TRIGGERS = '[aria-expanded], [data-action*="#toggle"], [data-action*="#open"], ' \
              '[data-action*="#show"], select, input[type="date"]'
 
+  # User D1: scope is library-owned expansion controls. Each exemption is
+  # named so future previews cannot silently widen the exception.
+  EXEMPTIONS = {
+    'context_menu' => 'Right-click surface has no library open/close trigger button.',
+    'date_picker' => 'Native date input: the browser owns its picker and indicator.',
+    'dialog' => 'Launcher opens a separate modal, not a collapsible region.',
+    'alert_dialog' => 'Modal confirmation with cancel/confirm actions.',
+    'sheet' => 'Modal drawer with a separate dismiss action, not a compacting sidebar.',
+    'invite_member_dialog' => 'Separate invitation modal.',
+    'hover_card' => 'Hover/focus preview, not a menu expansion control.',
+    'tooltip' => 'Supplementary description using aria-describedby, not expansion.',
+    'tabs' => 'Mutually selected panels use aria-selected, not expansion state.',
+    'top_nav' => 'Links/caller actions; embedded popup components retain their own rule.',
+    'command' => 'Inline, initially visible search/listbox; surrounding popups retain their own rule.',
+    'theme_toggle' => 'Theme selection has no expandable panel.',
+    'api_key_field' => 'Password visibility has no expandable panel.',
+    'rich_text_editor_lite' => 'Formatting toggle/link prompt, not an expandable panel (Plan 029).'
+  }.freeze
+  # NativeSelect/Select: only the browser-owned arrow is exempt (native_arrow:
+  # true or a platform fallback without :open support). Library custom arrows
+  # remain required and are tested against the real native :open state.
+  NATIVE_PICKER_EXEMPTIONS = %w[native_select select].freeze
+
+  def test_decorative_caller_icons_are_not_expansion_indicators
+    doc = Nokogiri::HTML5.fragment(<<~HTML)
+      <button class="group" aria-expanded="false">
+        <svg aria-hidden="true"><path d="M1 1h5" /></svg>
+        <svg data-senren-indicator aria-hidden="true"
+             class="transition-transform group-aria-expanded:rotate-180"></svg>
+      </button>
+    HTML
+    assert_equal doc.css('[data-senren-indicator]'), indicators_for(doc.at_css('button'))
+  end
+
   def test_every_expansion_indicator_is_bound_to_its_trigger_state
     get '/components/kitchen_sink'
     assert_response :success
@@ -29,18 +63,7 @@ class ToggleIndicatorsPropertyTest < ApplicationIntegrationTestCase
       assert_required_indicators(preview, component)
     end
 
-    failures = doc.css(TRIGGERS).flat_map do |trigger|
-      root = trigger.key?('data-senren-component') ? trigger : trigger.ancestors('[data-senren-component]').first
-      next [] unless root
-
-      component = root['data-senren-component']
-      # Theme switching and password reveal do not expand a panel.
-      next [] if %w[theme_toggle api_key_field].include?(component)
-
-      indicators = indicators_for(trigger)
-      indicators.reject { |icon| bound_to_trigger?(icon, trigger) }
-                .map { |icon| "#{component}: indicator does not follow trigger state: #{icon.to_html}" }
-    end
+    failures = indicator_failures(doc)
 
     assert_empty failures, failures.join("\n")
   end
@@ -78,11 +101,11 @@ class ToggleIndicatorsPropertyTest < ApplicationIntegrationTestCase
         preview = original.dup
         trigger = preview.at_css('[aria-expanded]')
         case mutation
-        when :icon then trigger.css('svg[aria-hidden="true"]').remove
+        when :icon then trigger.css('[data-senren-indicator]').remove
         when :aria then trigger.remove_attribute('aria-expanded')
         when :group then trigger['class'] = trigger['class'].split.reject { |value| value == 'group' }.join(' ')
         when :binding
-          trigger.css('svg').each do |icon|
+          trigger.css('[data-senren-indicator]').each do |icon|
             icon['class'] = icon['class'].split.reject { |value| value.start_with?('group-aria-expanded:') }.join(' ')
           end
         end
@@ -96,13 +119,66 @@ class ToggleIndicatorsPropertyTest < ApplicationIntegrationTestCase
     end
   end
 
+  def test_global_audit_rejects_new_expansion_controls_without_marked_indicators
+    doc = Nokogiri::HTML5.fragment(<<~HTML)
+      <div data-senren-component="future_popup">
+        <button aria-expanded="false"><svg aria-hidden="true"></svg></button>
+      </div>
+    HTML
+    assert_includes indicator_failures(doc), 'future_popup: missing expansion indicator'
+  end
+
+  def test_custom_native_select_is_not_exempt_when_its_indicator_is_removed
+    doc = render_inline(Senren::NativeSelectComponent.new(name: 'status', options: [%w[one One]]))
+    doc.css('[data-senren-indicator]').remove
+    assert_includes indicator_failures(doc), 'native_select: missing expansion indicator'
+  end
+
+  def test_platform_native_select_is_exempt_by_ownership
+    doc = render_inline(Senren::NativeSelectComponent.new(name: 'status', options: [], native_arrow: true))
+    assert_empty indicator_failures(doc)
+  end
+
+  def test_top_nav_exemption_does_not_hide_a_nested_popup_missing_its_indicator
+    doc = Nokogiri::HTML5.fragment(<<~HTML)
+      <nav data-senren-component="top_nav">
+        <div data-senren-component="popover"><button aria-expanded="false">Options</button></div>
+      </nav>
+    HTML
+    assert_includes indicator_failures(doc), 'popover: missing expansion indicator'
+  end
+
   private
+
+  def indicator_failures(doc)
+    doc.css(TRIGGERS).flat_map do |trigger|
+      root = trigger.key?('data-senren-component') ? trigger : trigger.ancestors('[data-senren-component]').first
+      next [] unless root
+
+      component = root['data-senren-component']
+      next [] if exempt_trigger?(component, trigger)
+
+      indicators = indicators_for(trigger)
+      next ["#{component}: missing expansion indicator"] if indicators.empty?
+
+      indicators.reject { |icon| bound_to_trigger?(icon, trigger) }
+                .map { |icon| "#{component}: indicator does not follow trigger state: #{icon.to_html}" }
+    end
+  end
+
+  def exempt_trigger?(component, trigger)
+    # A direct root select is native_arrow: true; custom-arrow mode has a
+    # wrapper root. Determine ownership without looking for a missing marker.
+    EXEMPTIONS.key?(component) ||
+      (NATIVE_PICKER_EXEMPTIONS.include?(component) && trigger.name == 'select' &&
+       trigger.key?('data-senren-component'))
+  end
 
   def indicators_for(trigger)
     if trigger.name == 'select'
-      trigger.parent.css('svg[aria-hidden="true"]')
+      trigger.parent.css('[data-senren-indicator]')
     else
-      trigger.css('svg[aria-hidden="true"], span[aria-hidden="true"]')
+      trigger.css('[data-senren-indicator]')
     end
   end
 

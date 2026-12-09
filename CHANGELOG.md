@@ -18,12 +18,15 @@ bug fixes only.
 
 ### Fixed
 
-- DropdownMenu and Popover now include a chevron that follows the trigger's
-  open/closed state by default. Pass `indicator: false` for icon-only triggers.
-  Existing `with_trigger` content remains supported: Stimulus moves the chevron
-  into a caller-provided button and binds it to that button's `aria-expanded`.
-- Sidebar's collapse button now swaps between a hamburger when collapsed and
-  an X when expanded, using its existing accessible expansion state.
+- **Default visual behavior change:** DropdownMenu and Popover include a
+  chevron that follows the trigger's open/closed state by default. Existing
+  `with_trigger` content remains supported. During enhancement, Stimulus moves
+  the generated chevron inside the same caller-provided button and binds it to
+  that button's `aria-expanded`; in initial server HTML it sits alongside the
+  caller's button in the trigger wrapper.
+- Sidebar's control now shows panel-collapse when expanded and panel-expand
+  when compact, reflecting its persistent navigation rail. CSS swaps the two
+  decorative glyphs using the button's existing `aria-expanded`.
 - Popover now keeps `aria-expanded` and `aria-controls` on the actual interactive
   trigger, including nested caller buttons, through open, close, Escape, and
   outside click. Text-only popup triggers support keyboard activation.
@@ -33,13 +36,31 @@ bug fixes only.
   chevron with the native picker's `:open` state; browsers without support use
   the platform's own select arrow. `native_arrow: true` keeps its existing behavior.
 
+### Migrating popup triggers
+
+- Existing custom chevrons: mark the replacement with `data-senren-chevron`.
+  DropdownMenu and Popover suppress the generated glyph from server rendering
+  onward and keep the custom node's `data-state` (`open`/`closed`) synchronized.
+  Keep state-dependent styling on that replacement. Remove an old static
+  chevron if you want to use the new library default instead.
+- Icon-only/avatar layouts: pass `indicator: false` to suppress only the library
+  glyph. ARIA relationships and keyboard interaction remain active; this option
+  does not add changing state feedback to a caller's static icon.
+- Selectors targeting the wrapper's `aria-expanded`: update them to target the
+  actual button/link/role=button after enhancement. Expansion ARIA moves from
+  the generic wrapper to that control. Plain-text triggers use the wrapper as
+  their keyboard-operable role=button fallback.
+- Generated panel IDs are now short and stable across trigger markup changes.
+  Use distinct root `id:` values for equal text labels or icon-only triggers;
+  avoid selectors that depend on the old markup-derived panel ID.
+
 ### Refreshing installed components
 
 Updating the gem alone does not update copies in your application. After
 updating to a version containing this fix, run this from the host Rails app:
 
 ```bash
-bin/rails senren:add collapsible combobox native_select select dropdown_menu popover sidebar --force
+bin/rails senren:add accordion collapsible combobox native_select select dropdown_menu popover sidebar --force
 ```
 
 This re-copies the Ruby and ERB component files (including **both**

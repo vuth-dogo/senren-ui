@@ -1,4 +1,4 @@
-# Plan 032 — Complete open and closed indicators (U3)
+# Plan 032 — Complete open and closed indicators (U3 / U3b)
 
 ## Purpose
 
@@ -13,8 +13,9 @@ DropdownMenu, Popover, and Sidebar. Base: main `73418d3`.
   `indicator: false` for icon-only triggers. Existing `with_trigger` slots,
   panel styling, caller attributes, and content-panel APIs remain available.
 - Slots return opaque rendered HTML (including arbitrary caller buttons and
-  ViewComponents). Do not parse/re-serialize or mark it HTML-safe to inject an
-  SVG on the server. Keep the existing wrapper and render a decorative chevron
+  ViewComponents). Do not re-serialize or mark it HTML-safe to inject an SVG into the
+  slot on the server. U3b permits read-only parsing to detect an existing
+  `[data-senren-chevron]` and suppress the generated sibling in SSR. Keep the existing wrapper and render a decorative chevron
   there with `group-aria-expanded:rotate-180`. During Stimulus initialization,
   move that existing SVG node into the real button/link/role=button, add `group`
   there, and move expansion ARIA from the wrapper onto that control. Plain text
@@ -22,11 +23,12 @@ DropdownMenu, Popover, and Sidebar. Base: main `73418d3`.
   introduced. Before JavaScript, caller-button ARIA/chevron remain on the
   closed wrapper; the hidden popup already requires JavaScript to operate.
 - Popover synchronizes actual-trigger `aria-expanded` and `aria-controls` with
-  panel visibility for toggle, close, Escape, and outside click. Assign stable
-  panel IDs using the existing deterministic ID convention (explicit root
-  `id:` distinguishes otherwise identical instances). Preserve an existing
+  panel visibility for toggle, close, Escape, and outside click. Assign short, stable
+  panel IDs using a bounded digest of explicit root identity or the plain-text
+  label (never the trigger tags/attributes/SVG paths). Explicit root `id:`
+  distinguishes otherwise identical labels and icon-only instances. Preserve an existing
   caller `aria-controls` IDREFs and append the actual popup panel ID once.
-- Sidebar swaps hamburger (collapsed) and X (expanded) SVGs using only
+- Sidebar swaps panel-expand (compact rail) and panel-collapse (expanded) SVGs using only
   `group-aria-expanded` visibility utilities on its existing ARIA button.
   Its controller remains the sole state source.
 
@@ -54,18 +56,24 @@ DropdownMenu, Popover, and Sidebar. Base: main `73418d3`.
 
 | Component | Reason no required expansion indicator |
 | --- | --- |
-| context_menu | Right-click context target, not a dropdown/collapse toggle; no open/closed trigger button. |
+| context_menu | USER D1 exemption: right-click surface has no library-provided open/close trigger button. |
 | dialog | Modal action opens a separate dialog, not a dropdown or collapsible region. |
 | alert_dialog | Modal confirmation action, not a dropdown/collapse. |
 | sheet | Modal drawer action, not a dropdown/collapse; its dismiss icon closes the modal. |
 | invite_member_dialog | Modal invitation action, not a dropdown/collapse. |
 | hover_card | Hover/focus disclosure, no click expansion toggle. |
 | tooltip | Descriptive hover/focus bubble, not an expansion control. |
-| date_picker | Browser-owned calendar picker/icon; library does not control its glyph. |
+| date_picker | USER D1 exemption: native date input; the browser owns the picker and its indicator. |
+| native_select / select platform arrow | USER D1 exemption: browser-owned picker/arrow (`native_arrow: true` or fallback without `:open`). Library custom chevrons remain required. |
+| tabs | Mutually selected tab panels use `aria-selected`, not expansion state. |
+| top_nav | Links and caller-supplied actions; no built-in popup. Embedded popup components retain their own rule. |
+| command | Inline, initially visible search/listbox; any surrounding popup trigger retains its own rule. |
 | theme_toggle | Theme selection, no expandable panel. |
 | api_key_field | Password reveal/hide, no expandable panel. |
+| rich_text_editor_lite | Formatting toggle/link prompt, not an expandable panel (Plan 029 audit). |
 
-NativeSelect/Select retain Plan 029's native `:open` binding/platform fallback.
+The rule covers library-provided open/close controls. NativeSelect/Select retain
+Plan 029's native `:open` binding; only their browser-owned platform fallback is exempt.
 Other components retain the non-expansion reasons individually audited there.
 
 ## Implementation and test strategy
@@ -118,9 +126,111 @@ inline without another design/permission round.
   browser ban; identical identifying inputs require explicit distinct root IDs
   under the existing project convention. No further verification is inferred.
 
-## Completion
+## U3 completion (historical)
 
 All requested checks pass; exact RED/GREEN and command results are recorded in
 `history/2026-12-09-1510-toggle-indicator-followup.md`. Staging for the requested
 commit failed with `Operation not permitted` creating this worktree's Git
 `index.lock`; changes remain uncommitted on the original branch/HEAD.
+
+## Round U3b — lead decisions D1–D6 (base c42cd20)
+
+The user supplied the final scope and implementation decisions; this round needs
+no additional design approval. The debate input was read in full:
+`/private/tmp/claude-501/s/197928407069/scratchpad/codex/selfreview/debate-DU3.md`.
+
+- D1: Library-provided open/close controls are in scope. The exemption table
+  above records each reason; named, commented property-test exemptions mirror
+  it, including ContextMenu, DatePicker, and NativeSelect/Select platform arrows.
+- D2: Use panel-collapse while expanded and panel-expand while compact. Both
+  SVGs are decorative; `aria-expanded` alone controls their visibility. Test
+  distinct panel geometry and exactly one visible glyph in both SSR states.
+- D3: `indicator: true` stays the default. `indicator: false` suppresses only the
+  library glyph, preserving ARIA, keyboard actions, and caller state icons.
+  A read-only Nokogiri fragment inspection (already available through Rails)
+  suppresses the generated glyph in SSR for caller `[data-senren-chevron]`.
+  Enhancement also removes the generated glyph from older/cached markup when
+  a caller chevron exists, and never generates nodes during connect. Move a
+  caller sibling chevron into the same button too; retain nested caller icons
+  already inside that control. Inert template chevrons do not suppress the
+  default. Otherwise, move the SSR glyph from its wrapper inside the same caller button. Before
+  enhancement the glyph is rendered alongside the opaque slot in the wrapper;
+  custom chevrons suppress that sibling from SSR onward. Reconnect and
+  Turbo snapshot restore must remain idempotent and restore close listeners.
+- D4: Keep the plain-text role=button/tabindex=0 fallback and Enter/Space toggle.
+  Preserve caller controls IDREFs and append the actual panel ID exactly once.
+  Resolve the formerly deferred long-ID issue: explicit root identity
+  (symbol or string key) takes precedence in an ID namespace; without it hash the normalized visible-text
+  label in a separate namespace. Remove decorative SVG/aria-hidden/hidden and
+  inert template subtrees before collecting text. Tags, classes, attributes,
+  SVG titles/paths and inert template text do not enter the ID seed. Equal labels
+  (especially icon-only triggers) require distinct root `id:` values under the existing deterministic-ID convention. IDs stay stable
+  across equivalent renders and markup changes, with a bounded digest suffix.
+- D5: Mark library indicators with `data-senren-indicator`; property checks
+  select only those and accept rotation or complementary glyph swaps. Preserve
+  caller decorative icons. Add custom-chevron and open reconnect regressions.
+  Installed-package resolution found no `@hotwired/stimulus`, `happy-dom`, or
+  `linkedom`; no new dependency is permitted. Bun tests therefore remain method
+  tests with DOM doubles. Their header records that real Stimulus action wiring,
+  MutationObserver timing and browser CSS rendering are unverified.
+- D6: CHANGELOG explicitly labels the default visual behavior change. Document
+  custom-chevron migration, `indicator: false` for icon-only layouts, actual
+  trigger ARIA selectors and the initial wrapper placement. The refresh command
+  copies Ruby, ERB and registered controllers together.
+
+### U3b checklist / ledger
+
+- [x] Read debate and prior plan; verify existing isolated worktree and clean
+  `fix/toggle-indicators-followup` at c42cd20.
+- [x] Baseline: popup rendering 5 runs / 46 assertions, Bun 23 tests, all pass.
+- [x] RED: Bun 25 pass / 4 fail: both controllers duplicate custom chevrons and
+  lose open close-listeners on disconnect/connect.
+- [x] RED: Ruby 18 runs / 397 assertions / 6 failures: marker, decorative-icon
+  selection, Sidebar panel glyphs, short and markup-independent IDs. Additional
+  SSR custom-chevron regression: 8 runs / 59 assertions / 1 failure (2 glyphs).
+- [x] Implement and verify focused GREEN, including the final review fixes.
+- [x] Run all eight user-requested checks and `git diff --check`; all pass.
+- [x] Review diff; record exact results/limitations in history; commit if allowed
+  with the requested co-author footer. No push, PR, branch, browser or system run.
+
+### U3b final review and fix pass
+
+One read-only independent whole-diff review found important ID and audit gaps.
+No second review is dispatched; each correction is proved by RED→GREEN.
+
+- Final: ID identity fixes — exclude SVG titles/hidden/inert text; separate
+  explicit root IDs from label identities and accept string-keyed root IDs.
+- Final: property audit fixes — require a marked indicator on every discovered
+  in-scope trigger, including new/nested controls. Determine native-arrow
+  ownership from the native root select, never absence of an indicator.
+- Final: regraded inert-template suppression from minor to important: it hid
+  the only visible default indicator. Ignore inert content in the read-only
+  slot inspection; no caller HTML is changed or re-serialized.
+- Final: also cover sibling caller chevrons: move them into the same button
+  while preserving already-nested custom icons.
+- Review RED: Ruby 27 runs / 471 assertions / 7 failures; Bun 31 pass / 2 fail.
+  The stronger kitchen-sink audit then detected RichTextEditorLite's formatting
+  toggle as a missing indicator. Its existing Plan 029 exclusion (formatting /
+  link prompt, no expandable panel) is now explicitly named with that reason.
+- Review minor refresh omission was already corrected while review ran:
+  Accordion is included in the unified refresh command. No deferred minors.
+- Ruling: real Stimulus wiring and browser CSS rendering remain unverified —
+  required packages are unavailable and the user forbids dependency additions
+  and browser/system runs; cost: lifecycle/event/rendering integration defects
+  beyond the method and SSR coverage could remain. Header/history record this.
+
+### U3b verification / handoff
+
+All eight requested checks pass. Final counts: unit 280 runs / 2691 assertions;
+integration 126 / 844; RuboCop 183 files; ERB 68 files; controllers 26 files;
+Bun 33 tests / 270 expectations; i18n 111 keys; templates 69 clean files.
+RuboCop uses a writable temporary cache after the default cache was denied.
+Exact RED/GREEN, intermediate tooling failures, review outcomes and limits:
+`history/2026-12-09-1636-toggle-indicator-u3b.md`.
+The branch/worktree stay local; the requested commit is the final operation
+if the sandbox permits Git staging/commit.
+
+U3b commit outcome: staging was sandbox-denied creating
+`.git/worktrees/toggle-followup/index.lock` (`Operation not permitted`). Per the
+user's instruction, leave all U3b changes uncommitted on the original branch at
+c42cd20. The history records this result and the requested co-author footer.

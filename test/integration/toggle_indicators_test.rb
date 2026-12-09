@@ -83,6 +83,15 @@ class ToggleIndicatorsRenderingTest < ViewComponent::TestCase
       icons = trigger.css('svg[aria-hidden="true"]')
       assert_equal 2, icons.size, 'Sidebar needs distinct collapsed/expanded glyphs (R-B2)'
       collapsed, opened = icons
+      icons.each { |icon| refute_nil icon.at_css('rect'), 'Sidebar glyph must depict a panel' }
+      assert_equal(%w[panel-expand panel-collapse], icons.map { |icon| icon['data-senren-indicator'] })
+      assert_equal 'm14 9 3 3-3 3', collapsed.at_css('path:last-child')['d']
+      assert_equal 'm17 9-3 3 3 3', opened.at_css('path:last-child')['d']
+      visible = icons.reject do |icon|
+        classes = icon['class'].split
+        expanded ? classes.include?('group-aria-expanded:hidden') : classes.include?('hidden')
+      end
+      assert_equal [expanded ? opened : collapsed], visible, 'exactly one glyph is visible in each SSR state'
       assert_includes collapsed['class'].split, 'group-aria-expanded:hidden'
       assert_includes opened['class'].split, 'hidden'
       assert_includes opened['class'].split, 'group-aria-expanded:block'

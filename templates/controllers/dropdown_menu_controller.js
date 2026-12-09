@@ -15,6 +15,12 @@ export default class extends Controller {
     this._onKey = this._onKey.bind(this)
   }
 
+  connect() {
+    // Value callbacks do not run again on reconnect/Turbo snapshot restoration.
+    if (this.hasTriggerTarget) this._syncTrigger(this.openValue)
+    if (this.openValue) this._startListening()
+  }
+
   disconnect() {
     this._stopListening()
   }
@@ -53,20 +59,21 @@ export default class extends Controller {
     if (this.hasTriggerTarget) {
       this.triggerTarget.dataset.state = state
       this._syncTrigger(isOpen)
-
-      this.triggerTarget.querySelectorAll("[data-senren-chevron]").forEach((chevron) => {
-        chevron.dataset.state = state
-      })
     }
 
     if (isOpen) {
-      document.addEventListener("click", this._onDocClick)
-      document.addEventListener("keydown", this._onKey)
+      this._startListening()
       this.dispatch("opened")
       return
     }
 
     this._stopListening()
+  }
+
+  _startListening() {
+    // The same bound callbacks are deduplicated by addEventListener.
+    document.addEventListener("click", this._onDocClick)
+    document.addEventListener("keydown", this._onKey)
   }
 
   _stopListening() {
@@ -103,10 +110,15 @@ export default class extends Controller {
     const actions = new Set((this.triggerTarget.getAttribute("data-action") || "").split(/\s+/).filter(Boolean))
     actions.add("keydown->senren--dropdown-menu#onTriggerKey")
     this.triggerTarget.setAttribute("data-action", [...actions].join(" "))
-    // Move the server-rendered node, preserving caller HTML and event handlers.
-    if (this.hasIndicatorTarget && this.indicatorTarget.parentNode !== control) {
-      control.appendChild(this.indicatorTarget)
-    }
+    // A caller's state icon takes precedence over the generated SVG. Never
+    // recreate nodes on connect: cached/moved indicators remain idempotent.
+    const generated = this.hasIndicatorTarget ? this.indicatorTarget : null
+    const chevrons = Array.from(this.triggerTarget.querySelectorAll("[data-senren-chevron]"))
+    const custom = chevrons.find((chevron) => chevron !== generated)
+    if (generated && custom) generated.remove()
+    const indicator = custom || generated
+    if (indicator && !control.contains(indicator)) control.appendChild(indicator)
+    chevrons.forEach((chevron) => { chevron.dataset.state = isOpen ? "open" : "closed" })
   }
 
   _items() {

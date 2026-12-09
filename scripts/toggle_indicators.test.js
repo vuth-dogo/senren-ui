@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test"
 
-// Exercise the shipped methods without Stimulus, a DOM, or a browser. Only the
-// framework base class is replaced; controller behavior is loaded from source.
+// D5 limitation: @hotwired/stimulus, happy-dom and linkedom are unavailable
+// in the installed packages. No dependencies added. These method-level tests
+// replace only Stimulus's base class and use DOM doubles: real action wiring,
+// MutationObserver timing and CSS rendering are not verified here.
 async function controller(name) {
   const source = await Bun.file(new URL(`../templates/controllers/${name}_controller.js`, import.meta.url)).text()
   const standalone = source.replace('import { Controller } from "@hotwired/stimulus"', "class Controller {}")
@@ -37,7 +39,7 @@ afterEach(() => { globalThis.document = originalDocument })
 
 async function popup(name, {
   nested = true, indicator = true, controls, initiallyOpen = false,
-  controlTag = "button", tabindex, classes = [], legacy = false,
+  controlTag = "button", tabindex, classes = [], legacy = false, customChevron = false, callerIcon = false, customOutside = false,
 } = {}) {
   const listeners = new Map()
   globalThis.document = {
@@ -51,6 +53,11 @@ async function popup(name, {
   const wrapper = trigger(false)
   const button = nested ? trigger(undefined) : wrapper
   const icon = indicator ? { dataset: {}, parentNode: wrapper } : undefined
+  const custom = customChevron ? { dataset: {}, parentNode: customOutside ? wrapper : button } : undefined
+  const decoration = callerIcon ? { dataset: {}, parentNode: button } : undefined
+  const descendants = (node, child) => child && (child.parentNode === node || (node === wrapper && child.parentNode === button))
+  if (icon) icon.remove = () => { icon.parentNode = null; instance.hasIndicatorTarget = false }
+
   const panel = { id: `${name}-panel`, hidden: true, querySelectorAll: () => [] }
   for (const node of new Set([wrapper, button])) {
     node.classList = classList(node === button ? classes : [])
@@ -63,9 +70,14 @@ async function popup(name, {
       if (name === "a[href]") return tag === "a" && node.hasAttribute("href")
       return name === tag
     })
-    node.querySelector = () => nested ? button : null
-    node.querySelectorAll = () => icon ? [icon] : []
+    node.querySelector = (selector) => selector.includes("button") && nested ? button : node.querySelectorAll(selector)[0] || null
+    node.querySelectorAll = (selector) => {
+      if (selector === "[data-senren-chevron]") return [custom, icon].filter((child) => descendants(node, child))
+      if (selector === "[data-senren-indicator]") return descendants(node, icon) ? [icon] : []
+      return []
+    }
     node.appendChild = (child) => { child.parentNode = node }
+    node.contains = (child) => child === node || Boolean(descendants(node, child))
     node.focus = () => {}
   }
   if (nested && controlTag !== "button") button.setAttribute("role", "button")
@@ -92,7 +104,7 @@ async function popup(name, {
   instance.initialize?.()
   instance.openValueChanged(open)
   instance.connect?.()
-  return { instance, wrapper, button, icon, panel, listeners, events }
+  return { instance, wrapper, button, icon, panel, listeners, events, custom, decoration }
 }
 
 describe("popup indicators and interactive trigger ARIA", () => {
@@ -116,6 +128,62 @@ describe("popup indicators and interactive trigger ARIA", () => {
       instance.connect?.()
       expect(icon.parentNode).toBe(button)
       expect(button.classList.contains("group")).toBe(true)
+    })
+
+    test(`${name} preserves a decorative caller icon inside the same button`, async () => {
+      const { instance, button, icon, decoration } = await popup(name, { callerIcon: true })
+      instance.toggle()
+      expect(decoration.parentNode).toBe(button)
+      expect(decoration.dataset.state).toBeUndefined()
+      expect(icon.parentNode).toBe(button)
+    })
+
+    test(`${name} reuses a caller data-senren-chevron without a generated duplicate`, async () => {
+      const { instance, button, icon, custom, wrapper } = await popup(name, { customChevron: true })
+      expect(icon.parentNode).toBeNull()
+      expect(custom.parentNode).toBe(button)
+      expect(custom.dataset.state).toBe("closed")
+      for (const state of ["open", "closed"]) {
+        instance.toggle()
+        expect(custom.dataset.state).toBe(state)
+      }
+      instance.disconnect()
+      instance.connect?.()
+      expect(wrapper.querySelectorAll("[data-senren-chevron]")).toEqual([custom])
+    })
+
+    test(`${name} moves a sibling caller chevron inside the same caller button`, async () => {
+      const { button, custom } = await popup(name, { indicator: false, customChevron: true, customOutside: true })
+      expect(custom.parentNode).toBe(button)
+    })
+
+    test(`${name} keeps caller-chevron state when the server omits the generated glyph`, async () => {
+      const { instance, button, custom, panel } = await popup(name, { indicator: false, customChevron: true })
+      expect(custom.dataset.state).toBe("closed")
+      instance.toggle()
+      expect(custom.dataset.state).toBe("open")
+      expect(button.getAttribute("aria-expanded")).toBe("true")
+      expect(button.getAttribute("aria-controls")).toBe(panel.id)
+      instance.disconnect()
+      instance.connect?.()
+      expect(custom.parentNode).toBe(button)
+    })
+
+    test(`${name} reconnects while open and restores outside-click/Escape listeners once`, async () => {
+      const { instance, button, panel, events, listeners, wrapper } = await popup(name)
+      instance.toggle()
+      for (let i = 0; i < 3; i++) {
+        instance.disconnect()
+        instance.connect?.()
+        instance.connect?.()
+        expect(listeners.get("click").size).toBe(1)
+        expect(listeners.get("keydown").size).toBe(1)
+        expect(wrapper.querySelectorAll("[data-senren-chevron]")).toHaveLength(1)
+        expect(button.getAttribute("aria-controls")).toBe(panel.id)
+      }
+      expect(events).toEqual(["opened"])
+      listeners.get("keydown").forEach((fn) => fn({ key: "Escape" }))
+      expect(panel.hidden).toBe(true)
     })
 
     test(`${name} updates nested-button ARIA on Escape, outside click, and close`, async () => {
@@ -148,7 +216,10 @@ describe("popup indicators and interactive trigger ARIA", () => {
         instance.onTriggerKey({ key, preventDefault() {} })
         expect(wrapper.getAttribute("aria-expanded")).toBe("true")
         expect(panel.hidden).toBe(false)
-        instance.close()
+        if (name === "popover") {
+          instance.onTriggerKey({ key, preventDefault() {} })
+          expect(panel.hidden).toBe(true)
+        } else instance.close()
       }
     })
 
